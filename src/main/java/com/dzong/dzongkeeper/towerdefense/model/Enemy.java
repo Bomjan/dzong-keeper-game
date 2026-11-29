@@ -5,6 +5,7 @@ public final class Enemy {
     private final int goldReward;
     private final double speed;
     private final GamePath path;
+    private final int maxHealth;
     private int health;
     private double progress;
 
@@ -15,10 +16,14 @@ public final class Enemy {
         }
         this.id = id;
         this.health = health;
+        this.maxHealth = health;
         this.speed = speed;
         this.goldReward = goldReward;
         this.path = path;
     }
+
+    public int maxHealth() { return maxHealth; }
+    public GamePath path() { return path; }
 
     public int getId() {
         return id;

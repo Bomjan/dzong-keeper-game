@@ -315,9 +315,9 @@ export class DzongScene {
     this.scene.add(sun);
   }
 
-  resize(width, height, paths, spots) {
-    this.width = width;
-    this.height = height;
+  resize(width, height, paths, spots, worldWidth = width, worldHeight = height) {
+    this.width = worldWidth;
+    this.height = worldHeight;
     this.camera.aspect = width / height;
     this.camera.fov = width < 700 ? 64 : 52;
     this.camera.position.set(0, width < 700 ? 25 : 17, width < 700 ? 46 : 35);
@@ -332,10 +332,10 @@ export class DzongScene {
     ground.position.y = -0.26;
     ground.receiveShadow = true;
     this.staticGroup.add(ground);
-    for (const path of paths) this.staticGroup.add(stoneRoad(path, width, height));
+    for (const path of paths) this.staticGroup.add(stoneRoad(path, worldWidth, worldHeight));
 
-    const fieldWidth = width / SCALE;
-    const fieldDepth = height / SCALE;
+    const fieldWidth = worldWidth / SCALE;
+    const fieldDepth = worldHeight / SCALE;
     const grove = [];
     for (let index = 0; index < 36; index++) {
       const x = ((index * 37) % 101) / 101 - 0.5;
@@ -355,7 +355,7 @@ export class DzongScene {
         new THREE.CylinderGeometry(0.8, 0.9, 0.12, 20),
         new THREE.MeshStandardMaterial({ map: materials.stone.map, color: 0xc5b89b, roughness: 1 })
       );
-      marker.position.copy(position(spot.x, spot.y, width, height, 0.08));
+      marker.position.copy(position(spot.x, spot.y, worldWidth, worldHeight, 0.08));
       marker.userData.spotId = spot.id;
       this.staticGroup.add(marker);
       this.markers.push(marker);

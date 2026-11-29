@@ -1,6 +1,7 @@
 # The Last Dzong Keeper
 
-A browser tower-defense game and a Spring Boot investigation mode built with Java and JavaScript.
+A Java-authoritative tower-defense game with a Three.js browser view, a standalone
+console demo, and a Spring Boot investigation mode.
 
 ## Console DSA demo (mid-review)
 
@@ -26,10 +27,21 @@ from a pinned CDN module, so the 3D view needs internet access. The game has
 Undo and Redo buttons in the gameplay HUD.
 The dzong and terrain use local textures and are based on [documented Bhutanese
 architecture references](docs/visual-references.md).
-They reverse tower builds, upgrades, and sales during preparation and between
-waves. Its targeting uses a 100-pixel spatial grid, rebuilt from current enemy
-positions each frame. The Java console game remains a separate implementation.
-Run `node web/js/main.test.cjs` to check the browser edit history and targeting.
+Java's `GameEngine` owns browser spawning, targeting, combat, economy, edit history,
+wave progression, and the AVL leaderboard. JavaScript renders snapshots and sends
+input commands. Each HTTP session gets its own engine and leaderboard; resets keep
+that session's scores. The server advances a fixed 60 ticks per second, with 1x/2x
+speed and a disconnect pause after five seconds without a request.
+
+The browser uses a fixed 1200×800 world: resizing changes the view, never the rules.
+Tower edits and undo/redo are available between waves; upgrades stop at level 3.
+Selling returns half the actual investment. The console retains its original map,
+prices, and three-wave demo through the same engine. See the
+[API, rules, and architecture](docs/java-authoritative-defense.md).
+
+Run `node web/js/main.test.cjs` for renderer/input/network contract checks.
+A playable browser game requires the Spring Boot server. GitHub Pages remains a
+visual preview and does not run a second JavaScript simulation.
 
 Investigation mode keeps one-step `POST /api/game/move/{roomId}` movement.
 `POST /api/game/travel/{roomId}` follows the least-cost unlocked room route,

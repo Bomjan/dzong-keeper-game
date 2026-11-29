@@ -41,6 +41,13 @@ public final class CircularQueue<T> {
         return value;
     }
 
+    @SuppressWarnings("unchecked")
+    public Array<T> snapshot() {
+        Array<T> values = new Array<>();
+        for (int i = 0; i < size; i++) values.add((T) entries[(head + i) % entries.length]);
+        return values;
+    }
+
     private void resize(int capacity) {
         Object[] resized = new Object[capacity];
         for (int i = 0; i < size; i++) {

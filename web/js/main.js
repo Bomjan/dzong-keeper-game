@@ -1,5 +1,5 @@
 // ==========================================
-// DZONG KEEPER - GAME ENGINE
+// DZONG KEEPER - RENDERER & INPUT
 // ==========================================
 
 // Screen Management
@@ -13,7 +13,8 @@ function showScreen(screenId) {
   if (screenId === 'screen-gameplay') {
     initCanvas();
   } else {
-    clearWaveSpawnInterval();
+    stopPolling();
+    if (networkReady && !currentSnapshot?.game.state.finished) sendCommand('pause', { paused: true });
     if (gameLoopId) {
       cancelAnimationFrame(gameLoopId);
       gameLoopId = null;
@@ -33,10 +34,18 @@ function exitGame() {
   alert('Thank you for playing The Last Dzong Keeper!');
 }
 
-// GAME STATE & ENGINE CONSTANTS
+// Last server snapshot and local view selections
 let canvas, ctx;
 let gameLoopId = null;
-let waveSpawnIntervalId = null;
+let pollTimer = null;
+let pollBusy = false;
+let networkReady = false;
+let starting = false;
+let currentSnapshot = null;
+let endedRun = null;
+let towerCatalog = [];
+let fieldSignature = null;
+let noticeUntil = 0;
 let threeScene = null;
 let threeScenePromise = null;
 let canvasListenersAdded = false;
@@ -52,7 +61,6 @@ let gameState = {
   selectedBuildSpot: null,
   selectedTower: null,
   inWave: false,
-  waveSpawning: false,
   nextWavePaths: [],
 };
 
@@ -62,81 +70,108 @@ let towers = [];
 let enemies = [];
 let projectiles = [];
 let warriorUnits = [];
-let undoStack = [];
-let redoStack = [];
-let nextTowerId = 1;
-
-// A cell is near the attack range of one tower, limiting distance checks.
-class SpatialHashGrid {
-  constructor(cellSize) {
-    this.cellSize = cellSize;
-    this.cells = new Map();
-  }
-
-  cellKey(x, y) {
-    return `${Math.floor(x / this.cellSize)},${Math.floor(y / this.cellSize)}`;
-  }
-
-  add(enemy) {
-    const key = this.cellKey(enemy.x, enemy.y);
-    if (!this.cells.has(key)) this.cells.set(key, []);
-    this.cells.get(key).push(enemy);
-  }
-
-  nearby(x, y, range) {
-    const candidates = [];
-    for (let cellX = Math.floor((x - range) / this.cellSize); cellX <= Math.floor((x + range) / this.cellSize); cellX++) {
-      for (let cellY = Math.floor((y - range) / this.cellSize); cellY <= Math.floor((y + range) / this.cellSize); cellY++) {
-        const cell = this.cells.get(`${cellX},${cellY}`);
-        if (cell) candidates.push(...cell);
-      }
-    }
-    return candidates;
-  }
-}
-
-function selectNearestEnemy(tower, candidates) {
-  let target = null;
-  let nearestDistance = tower.range;
-  for (const enemy of candidates) {
-    const distance = Math.hypot(enemy.x - tower.x, enemy.y - tower.y);
-    if (distance < nearestDistance ||
-        (distance === nearestDistance && target && enemy.id < target.id)) {
-      nearestDistance = distance;
-      target = enemy;
-    }
-  }
-  return target;
-}
-
 function updateHistoryButtons() {
-  document.getElementById('btn-undo').disabled = gameState.inWave || undoStack.length === 0;
-  document.getElementById('btn-redo').disabled = gameState.inWave || redoStack.length === 0;
+  document.getElementById('btn-undo').disabled = !networkReady || !currentSnapshot?.game.canUndo;
+  document.getElementById('btn-redo').disabled = !networkReady || !currentSnapshot?.game.canRedo;
 }
 
-function recordTowerEdit(edit) {
-  if (!gameState.inWave) {
-    undoStack.push(edit);
-    redoStack = [];
-    updateHistoryButtons();
+function showNetworkError(error) {
+  networkReady = false;
+  noticeUntil = Date.now() + 4000;
+  document.getElementById('scene-status').textContent = `${error.message}. Refreshing game state…`;
+  updateUI();
+  updateHistoryButtons();
+}
+
+async function sendCommand(action, values = {}) {
+  if (!networkReady || starting) return;
+  try { return await DefenseApi.command(action, values); }
+  catch (error) { showNetworkError(error); }
+}
+
+// Reuse visual objects by stable server IDs so Three.js meshes survive snapshot updates.
+function syncVisuals(previous, items, interpolate = false) {
+  const byId = new Map(previous.map(item => [item.id, item]));
+  return items.map(item => {
+    const visual = byId.get(item.id);
+    const from = visual ? { x: visual.x, y: visual.y } : item;
+    const next = Object.assign(visual || {}, item);
+    if (interpolate) Object.assign(next, {
+      fromX: from.x, fromY: from.y, toX: item.x, toY: item.y, receivedAt: Date.now(),
+      x: from.x, y: from.y,
+    });
+    return next;
+  });
+}
+
+function applySnapshot(snapshot) {
+  const view = snapshot.game;
+  const state = view.state;
+  if (currentSnapshot?.runId !== snapshot.runId) {
+    towers = []; enemies = []; projectiles = []; warriorUnits = [];
+    closeBuildDrawer(); closeUpgradeDrawer(); closeModal('modal-game-end'); endedRun = null;
   }
+  currentSnapshot = snapshot;
+  networkReady = true;
+  Object.assign(gameState, {
+    difficulty: view.difficulty, gold: state.gold, lives: state.lives, wave: state.wave,
+    maxWave: view.maxWave, isPaused: state.paused, gameSpeed: snapshot.speed,
+    inWave: state.waveActive, nextWavePaths: view.nextWavePaths,
+  });
+  towerCatalog = view.towerTypes;
+  const signature = JSON.stringify([view.worldWidth, view.worldHeight, view.paths, view.spots]);
+  if (signature !== fieldSignature) {
+    paths = view.paths.map(path => ({ ...path, start: path.samples[0], end: path.samples.at(-1) }));
+    buildSpots = view.spots.map(spot => ({ ...spot, tower: null }));
+    fieldSignature = signature;
+    dzongCenter = { x: view.worldWidth / 2, y: view.worldHeight / 2 };
+    resizeCanvas();
+  }
+  towers = syncVisuals(towers, view.towers);
+  enemies = syncVisuals(enemies, view.enemies, true);
+  projectiles = syncVisuals(projectiles, view.projectiles, true);
+  warriorUnits = syncVisuals(warriorUnits, view.warriors);
+  for (const spot of buildSpots) spot.tower = towers.find(tower => tower.spotId === spot.id) || null;
+  if (gameState.selectedTower) {
+    gameState.selectedTower = towers.find(tower => tower.id === gameState.selectedTower.id) || null;
+    if (gameState.selectedTower) openUpgradeDrawer(gameState.selectedTower);
+    else closeUpgradeDrawer();
+  }
+  if (state.waveActive || state.finished) { closeBuildDrawer(); closeUpgradeDrawer(); }
+  if (Date.now() >= noticeUntil) document.getElementById('scene-status').textContent = state.finished ? 'Battle complete.' : state.paused
+    ? 'Paused. Select Resume to continue.' : 'Select a stone build pad to place a tower. Defend the Dzong at the center.';
+  document.getElementById('btn-pause').innerHTML = state.paused
+    ? '<i class="fa-solid fa-play"></i>' : '<i class="fa-solid fa-pause"></i>';
+  document.getElementById('btn-speed').classList.toggle('text-yellow-400', snapshot.speed === 2);
+  updateUI(); updateHistoryButtons();
+  document.getElementById('leaderboard').textContent = view.leaderboard.length
+    ? view.leaderboard.map((result, i) => `${i + 1}. ${result.score} points · ${result.victory ? 'Victory' : 'Defeat'}`).join(' | ')
+    : 'Complete a battle to record a score.';
+  if (state.finished && endedRun !== snapshot.runId) {
+    endedRun = snapshot.runId;
+    triggerGameEnd(state.result.victory);
+  }
+}
+
+DefenseApi.onState(applySnapshot);
+
+function startPolling() {
+  stopPolling();
+  pollTimer = setInterval(async () => {
+    if (pollBusy || starting) return;
+    pollBusy = true;
+    try { await DefenseApi.load(); } catch (error) { showNetworkError(error); }
+    finally { pollBusy = false; }
+  }, 100);
 }
 
 // Path setup: 4 paths coming from Top, Bottom, Left, Right into central Dzong (CenterX, CenterY)
 let dzongCenter = { x: 0, y: 0 };
 let paths = []; // 4 path array definitions
 
-const DIFFICULTY_SETTINGS = {
-  Easy: { startingGold: 250, enemyMultiplier: 1.15 },
-  Normal: { startingGold: 150, enemyMultiplier: 1.5 },
-  Hard: { startingGold: 100, enemyMultiplier: 2.0 },
-};
-
 const TOWER_TYPES = {
-  archer: { name: 'ARCHER TOWER', cost: 50, range: 130, fireRate: 45, damage: 20, color: '#10B981' },
-  cannon: { name: 'CANNON TOWER', cost: 100, range: 110, fireRate: 90, damage: 45, color: '#EF4444' },
-  mage: { name: 'WIZARD TOWER', cost: 150, range: 140, fireRate: 60, damage: 30, color: '#A855F7' },
-  guard: { name: 'GUARD TOWER', cost: 75, range: 120, fireRate: 120, damage: 15, color: '#3B82F6' },
+  archer: { name: 'ARCHER TOWER' }, cannon: { name: 'CANNON TOWER' },
+  mage: { name: 'WIZARD TOWER' }, guard: { name: 'GUARD TOWER' },
 };
 
 const ASSET_SOURCES = {
@@ -197,12 +232,18 @@ function drawLevelBadge(x, y, level) {
 
 loadAssets();
 
-function selectDifficulty(diff) {
-  gameState.difficulty = diff;
-  gameState.lives = 5;
-  const settings = DIFFICULTY_SETTINGS[diff] || DIFFICULTY_SETTINGS.Normal;
-  gameState.gold = settings.startingGold;
+async function selectDifficulty(diff) {
+  if (starting) return;
+  starting = true;
+  networkReady = false;
   showScreen('screen-gameplay');
+  document.getElementById('scene-status').textContent = 'Connecting to the game…';
+  try {
+    if (location.hostname.endsWith('github.io')) throw new Error('Open the Spring Boot app to play');
+    await DefenseApi.load();
+    await DefenseApi.command('reset', { difficulty: diff });
+  } catch (error) { showNetworkError(error); }
+  finally { starting = false; if (!location.hostname.endsWith('github.io')) startPolling(); }
 }
 
 function initCanvas() {
@@ -216,11 +257,10 @@ function initCanvas() {
     canvasListenersAdded = true;
   }
 
-  resetGame();
   if (!threeScenePromise) {
     threeScenePromise = import('./three-scene.mjs').then(({ DzongScene }) => {
       const scene = new DzongScene(canvas);
-      scene.resize(canvas.width, canvas.height, paths, buildSpots);
+      scene.resize(window.innerWidth, window.innerHeight, paths, buildSpots, canvas.width, canvas.height);
       threeScene = scene;
       canvas.style.opacity = '0';
       document.getElementById('scene-status').textContent =
@@ -231,120 +271,25 @@ function initCanvas() {
     });
   }
   if (!gameLoopId) {
-    lastTime = performance.now();
     gameLoopId = requestAnimationFrame(gameEngineLoop);
   }
 }
 
 function resizeCanvas() {
   if (!canvas) return;
-  canvas.width = window.innerWidth;
-  canvas.height = window.innerHeight;
-
-  dzongCenter = { x: canvas.width / 2, y: canvas.height / 2 };
-
-  // Recalculate 4 paths (Top, Bottom, Left, Right)
-  paths = [
-    { name: 'Top', start: { x: dzongCenter.x, y: 0 }, end: dzongCenter },
-    { name: 'Bottom', start: { x: dzongCenter.x, y: canvas.height }, end: dzongCenter },
-    { name: 'Left', start: { x: 0, y: dzongCenter.y }, end: dzongCenter },
-    { name: 'Right', start: { x: canvas.width, y: dzongCenter.y }, end: dzongCenter },
-  ];
-  paths.forEach(prepareCurvedPath);
-
-  // Setup 12 Build spots (3 on each of the 4 paths), kept 20px away from the main gate
-  const oldSpots = buildSpots;
-  buildSpots = [];
-  const offset = 55;
-  const gateOffset = 20;
-
-  // Top Path spots
-  buildSpots.push({ id: 1, x: dzongCenter.x - offset, y: dzongCenter.y * 0.3 - gateOffset, tower: null });
-  buildSpots.push({ id: 2, x: dzongCenter.x + offset, y: dzongCenter.y * 0.5 - gateOffset, tower: null });
-  buildSpots.push({ id: 3, x: dzongCenter.x - offset, y: dzongCenter.y * 0.7 - gateOffset, tower: null });
-
-  // Bottom Path spots
-  buildSpots.push({ id: 4, x: dzongCenter.x + offset, y: dzongCenter.y + (canvas.height - dzongCenter.y) * 0.3 + gateOffset, tower: null });
-  buildSpots.push({ id: 5, x: dzongCenter.x - offset, y: dzongCenter.y + (canvas.height - dzongCenter.y) * 0.5 + gateOffset, tower: null });
-  buildSpots.push({ id: 6, x: dzongCenter.x + offset, y: dzongCenter.y + (canvas.height - dzongCenter.y) * 0.7 + gateOffset, tower: null });
-
-  // Left Path spots
-  buildSpots.push({ id: 7, x: dzongCenter.x * 0.3 - gateOffset, y: dzongCenter.y - offset, tower: null });
-  buildSpots.push({ id: 8, x: dzongCenter.x * 0.5 - gateOffset, y: dzongCenter.y + offset, tower: null });
-  buildSpots.push({ id: 9, x: dzongCenter.x * 0.7 - gateOffset, y: dzongCenter.y - offset, tower: null });
-
-  // Right Path spots
-  buildSpots.push({ id: 10, x: dzongCenter.x + (canvas.width - dzongCenter.x) * 0.3 + gateOffset, y: dzongCenter.y + offset, tower: null });
-  buildSpots.push({ id: 11, x: dzongCenter.x + (canvas.width - dzongCenter.x) * 0.5 + gateOffset, y: dzongCenter.y - offset, tower: null });
-  buildSpots.push({ id: 12, x: dzongCenter.x + (canvas.width - dzongCenter.x) * 0.7 + gateOffset, y: dzongCenter.y + offset, tower: null });
-  for (const spot of buildSpots) {
-    const previous = oldSpots.find((old) => old.id === spot.id);
-    if (!previous?.tower) continue;
-    spot.tower = previous.tower;
-    spot.tower.spot = spot;
-    spot.tower.x = spot.x;
-    spot.tower.y = spot.y;
-  }
-  if (threeScene) threeScene.resize(canvas.width, canvas.height, paths, buildSpots);
+  const view = currentSnapshot?.game;
+  canvas.width = view?.worldWidth || 1200;
+  canvas.height = view?.worldHeight || 800;
+  canvas.style.width = '100%';
+  canvas.style.height = '100%';
+  if (threeScene) threeScene.resize(window.innerWidth, window.innerHeight, paths, buildSpots, canvas.width, canvas.height);
 }
 
 // Give each straight path a gentle S-curve and sample it for enemy movement.
-function prepareCurvedPath(path) {
-  const dx = path.end.x - path.start.x;
-  const dy = path.end.y - path.start.y;
-  const length = Math.hypot(dx, dy) || 1;
-  const nx = -dy / length;
-  const ny = dx / length;
-  const bend = Math.min(80, Math.max(50, Math.min(canvas.width, canvas.height) * 0.07));
-
-  path.control1 = {
-    x: path.start.x + dx * 0.33 + nx * bend,
-    y: path.start.y + dy * 0.33 + ny * bend,
-  };
-  path.control2 = {
-    x: path.start.x + dx * 0.67 - nx * bend,
-    y: path.start.y + dy * 0.67 - ny * bend,
-  };
-
-  const sampleCount = 80;
-  path.samples = [];
-  path.cumulative = [0];
-
-  for (let i = 0; i <= sampleCount; i++) {
-    const t = i / sampleCount;
-    const mt = 1 - t;
-    const x =
-      mt * mt * mt * path.start.x +
-      3 * mt * mt * t * path.control1.x +
-      3 * mt * t * t * path.control2.x +
-      t * t * t * path.end.x;
-    const y =
-      mt * mt * mt * path.start.y +
-      3 * mt * mt * t * path.control1.y +
-      3 * mt * t * t * path.control2.y +
-      t * t * t * path.end.y;
-
-    path.samples.push({ x, y });
-    if (i > 0) {
-      const prev = path.samples[i - 1];
-      path.cumulative.push(path.cumulative[i - 1] + Math.hypot(x - prev.x, y - prev.y));
-    }
-  }
-
-  path.length = path.cumulative[path.cumulative.length - 1];
-}
 
 function traceCurvedPath(path) {
   ctx.beginPath();
-  ctx.moveTo(path.start.x, path.start.y);
-  ctx.bezierCurveTo(
-    path.control1.x,
-    path.control1.y,
-    path.control2.x,
-    path.control2.y,
-    path.end.x,
-    path.end.y
-  );
+  path.samples.forEach((point, i) => i === 0 ? ctx.moveTo(point.x, point.y) : ctx.lineTo(point.x, point.y));
 }
 
 function drawWavePathIndicators() {
@@ -397,34 +342,6 @@ function drawWavePathIndicators() {
   }
 }
 
-function resetGame() {
-  clearWaveSpawnInterval();
-  gameState.wave = 0;
-  gameState.isPaused = false;
-  gameState.inWave = false;
-  gameState.waveSpawning = false;
-  towers = [];
-  enemies = [];
-  projectiles = [];
-  warriorUnits = [];
-  undoStack = [];
-  redoStack = [];
-  nextTowerId = 1;
-  pickNextWavePaths();
-
-  updateUI();
-  updateHistoryButtons();
-  closeBuildDrawer();
-  closeUpgradeDrawer();
-}
-
-function pickNextWavePaths() {
-  gameState.nextWavePaths = [...paths]
-    .sort(() => Math.random() - 0.5)
-    .slice(0, 2)
-    .map((path) => path.name);
-}
-
 function restartCurrentGame() {
   closeModal('modal-game-end');
   selectDifficulty(gameState.difficulty);
@@ -432,7 +349,6 @@ function restartCurrentGame() {
 
 function returnToLevelSelect() {
   closeModal('modal-game-end');
-  gameState.isPaused = false;
   showScreen('screen-mode-select');
 }
 
@@ -448,24 +364,28 @@ function updateUI() {
 function updateStartBattleButton() {
   const btn = document.getElementById('btn-start-battle');
   if (!btn) return;
-  const shouldHide = gameState.inWave || gameState.wave >= gameState.maxWave;
+  btn.disabled = !networkReady || starting || gameState.isPaused;
+  const shouldHide = gameState.inWave || gameState.wave >= gameState.maxWave || currentSnapshot?.game.state.finished;
   btn.style.display = shouldHide ? 'none' : 'flex';
 }
 
 function updateBuildAffordability() {
   document.querySelectorAll('#build-drawer .build-option').forEach((btn) => {
-    const cost = Number(btn.dataset.cost);
-    const affordable = gameState.gold >= cost;
+    const config = towerCatalog.find(item => item.type === btn.dataset.type);
+    const affordable = networkReady && !gameState.inWave && !currentSnapshot?.game.state.finished && config && gameState.gold >= config.cost;
     btn.classList.toggle('opacity-40', !affordable);
     btn.disabled = !affordable;
+    const price = btn.querySelector('[data-price]');
+    if (price && config) price.textContent = config.cost;
   });
 }
 
 // CANVAS CLICK HANDLER
 function handleCanvasClick(e) {
+  if (!networkReady || starting || gameState.inWave || currentSnapshot?.game.state.finished) return;
   const rect = canvas.getBoundingClientRect();
-  const clickX = e.clientX - rect.left;
-  const clickY = e.clientY - rect.top;
+  const clickX = (e.clientX - rect.left) * canvas.width / rect.width;
+  const clickY = (e.clientY - rect.top) * canvas.height / rect.height;
   const selectedSpotId = threeScene?.pickSpot(e.clientX, e.clientY);
 
   // Check if clicked on build spots
@@ -508,48 +428,20 @@ function closeBuildDrawer() {
   gameState.selectedBuildSpot = null;
 }
 
-function buildTower(type) {
-  const config = TOWER_TYPES[type];
-  if (!gameState.selectedBuildSpot) return;
-  if (gameState.gold < config.cost) return;
-
-  gameState.gold -= config.cost;
-  updateUI();
-
-  const newTower = {
-    id: nextTowerId++,
-    type: type,
-    x: gameState.selectedBuildSpot.x,
-    y: gameState.selectedBuildSpot.y,
-    level: 1,
-    range: config.range,
-    fireRate: config.fireRate,
-    damage: config.damage,
-    cooldown: 0,
-    spot: gameState.selectedBuildSpot,
-  };
-
-  gameState.selectedBuildSpot.tower = newTower;
-  towers.push(newTower);
-
-  // If Guard Tower, spawn a warrior nearby on the road
-  if (type === 'guard') {
-    spawnWarriorUnit(newTower);
-  }
-
-  recordTowerEdit({ type: 'build', tower: newTower, index: towers.length - 1, amount: config.cost });
-
+async function buildTower(type) {
+  const spot = gameState.selectedBuildSpot;
+  if (!spot) return;
+  await sendCommand('build', { spotId: spot.id, type });
   closeBuildDrawer();
 }
 
 function openUpgradeDrawer(tower) {
-  const drawer = document.getElementById('tower-upgrade-drawer');
-  drawer.classList.remove('hidden');
-
+  document.getElementById('tower-upgrade-drawer').classList.remove('hidden');
   document.getElementById('upgrade-tower-name').innerText = TOWER_TYPES[tower.type].name;
   document.getElementById('upgrade-tower-level').innerText = `Level ${tower.level}`;
-  document.getElementById('upgrade-cost').innerText = Math.floor(TOWER_TYPES[tower.type].cost * 0.8 * tower.level);
-  document.getElementById('sell-value').innerText = Math.floor(TOWER_TYPES[tower.type].cost * 0.5 * tower.level);
+  document.getElementById('upgrade-cost').innerText = tower.canUpgrade ? tower.upgradeCost : 'Unavailable';
+  document.getElementById('sell-value').innerText = tower.refund;
+  document.getElementById('btn-upgrade').disabled = !networkReady || !tower.canUpgrade;
 }
 
 function closeUpgradeDrawer() {
@@ -557,303 +449,52 @@ function closeUpgradeDrawer() {
   gameState.selectedTower = null;
 }
 
-function upgradeSelectedTower() {
-  if (!gameState.selectedTower) return;
-  const tower = gameState.selectedTower;
-  const upgradeCost = Math.floor(TOWER_TYPES[tower.type].cost * 0.8 * tower.level);
-
-  if (gameState.gold < upgradeCost) {
-    alert('Not enough Gold for Upgrade!');
-    return;
-  }
-
-  gameState.gold -= upgradeCost;
-  const previous = { level: tower.level, damage: tower.damage, range: tower.range };
-  tower.level += 1;
-  tower.damage = Math.floor(tower.damage * 1.2);
-  tower.range += 5;
-  recordTowerEdit({ type: 'upgrade', tower, amount: upgradeCost, previous });
-  updateUI();
-
-  openUpgradeDrawer(tower);
+async function upgradeSelectedTower() {
+  if (gameState.selectedTower) await sendCommand('upgrade', { towerId: gameState.selectedTower.id });
 }
 
-function sellSelectedTower() {
-  if (!gameState.selectedTower) return;
-  const tower = gameState.selectedTower;
-  const sellVal = Math.floor(TOWER_TYPES[tower.type].cost * 0.5 * tower.level);
-  const index = towers.indexOf(tower);
-  const warriors = warriorUnits.filter((unit) => unit.towerId === tower.id);
-
-  gameState.gold += sellVal;
-  updateUI();
-
-  // Clear from spot & list
-  tower.spot.tower = null;
-  towers = towers.filter((t) => t.id !== tower.id);
-  warriorUnits = warriorUnits.filter((w) => w.towerId !== tower.id);
-  recordTowerEdit({ type: 'sell', tower, index, amount: sellVal, warriors });
-
+async function sellSelectedTower() {
+  if (gameState.selectedTower) await sendCommand('sell', { towerId: gameState.selectedTower.id });
   closeUpgradeDrawer();
 }
 
-function undoTowerEdit() {
-  if (gameState.inWave || undoStack.length === 0) return;
-  const edit = undoStack.pop();
-  if (edit.type === 'build') {
-    towers.splice(towers.indexOf(edit.tower), 1);
-    edit.tower.spot.tower = null;
-    warriorUnits = warriorUnits.filter((unit) => unit.towerId !== edit.tower.id);
-    gameState.gold += edit.amount;
-    nextTowerId--;
-  } else if (edit.type === 'upgrade') {
-    edit.tower.level = edit.previous.level;
-    edit.tower.damage = edit.previous.damage;
-    edit.tower.range = edit.previous.range;
-    gameState.gold += edit.amount;
-  } else {
-    towers.splice(edit.index, 0, edit.tower);
-    edit.tower.spot.tower = edit.tower;
-    warriorUnits.push(...edit.warriors);
-    gameState.gold -= edit.amount;
-  }
-  redoStack.push(edit);
-  closeBuildDrawer();
-  closeUpgradeDrawer();
-  updateUI();
-  updateHistoryButtons();
+function undoTowerEdit() { return sendCommand('undo'); }
+
+function redoTowerEdit() { return sendCommand('redo'); }
+
+// Polling lifecycle
+function stopPolling() {
+  if (pollTimer !== null) { clearInterval(pollTimer); pollTimer = null; }
 }
 
-function redoTowerEdit() {
-  if (gameState.inWave || redoStack.length === 0) return;
-  const edit = redoStack.pop();
-  if (edit.type === 'build') {
-    towers.splice(edit.index, 0, edit.tower);
-    edit.tower.spot.tower = edit.tower;
-    if (edit.tower.type === 'guard') spawnWarriorUnit(edit.tower);
-    gameState.gold -= edit.amount;
-    nextTowerId++;
-  } else if (edit.type === 'upgrade') {
-    edit.tower.level++;
-    edit.tower.damage = Math.floor(edit.tower.damage * 1.2);
-    edit.tower.range += 5;
-    gameState.gold -= edit.amount;
-  } else {
-    towers.splice(towers.indexOf(edit.tower), 1);
-    edit.tower.spot.tower = null;
-    warriorUnits = warriorUnits.filter((unit) => unit.towerId !== edit.tower.id);
-    gameState.gold += edit.amount;
-  }
-  undoStack.push(edit);
-  closeBuildDrawer();
-  closeUpgradeDrawer();
-  updateUI();
-  updateHistoryButtons();
-}
+function startNextWave() { return sendCommand('wave'); }
 
-// WARRIOR UNIT SPAWNING (GUARD TOWER)
-function spawnWarriorUnit(tower) {
-  warriorUnits.push({
-    id: Date.now(),
-    towerId: tower.id,
-    x: tower.x + 15,
-    y: tower.y + 15,
-    targetX: tower.x + 15,
-    targetY: tower.y + 15,
-    hp: 100,
-    maxHp: 100,
-    inCombat: false,
-  });
-}
+function togglePause() { return sendCommand('pause', { paused: !gameState.isPaused }); }
 
-// WAVE SPAWNING
-function clearWaveSpawnInterval() {
-  if (waveSpawnIntervalId !== null) {
-    clearInterval(waveSpawnIntervalId);
-    waveSpawnIntervalId = null;
-  }
-}
-
-function startNextWave() {
-  if (gameState.inWave) return;
-  if (gameState.wave >= gameState.maxWave) return;
-
-  gameState.wave++;
-  gameState.inWave = true;
-  undoStack = [];
-  redoStack = [];
-  updateHistoryButtons();
-  gameState.waveSpawning = true;
-  updateUI();
-
-  const enemyMultiplier = (DIFFICULTY_SETTINGS[gameState.difficulty] || DIFFICULTY_SETTINGS.Normal).enemyMultiplier;
-  const enemyCount = Math.round((6 + gameState.wave * 4) * enemyMultiplier);
-  const activePaths = paths.filter((path) => gameState.nextWavePaths.includes(path.name));
-  const wavePaths = activePaths.length === 2 ? activePaths : [...paths].sort(() => Math.random() - 0.5).slice(0, 2);
-  let spawned = 0;
-
-  waveSpawnIntervalId = setInterval(() => {
-    if (spawned >= enemyCount) {
-      gameState.waveSpawning = false;
-      clearWaveSpawnInterval();
-      return;
-    }
-
-    // Pick one of the 2 paths chosen for this wave
-    const randomPath = wavePaths[Math.floor(Math.random() * wavePaths.length)];
-    enemies.push({
-      id: Date.now() + Math.random(),
-      path: randomPath,
-      x: randomPath.start.x,
-      y: randomPath.start.y,
-      distance: 0,
-      sampleIndex: 0,
-      speed: 0.5 + gameState.wave * 0.1,
-      hp: 40 + gameState.wave * 15,
-      maxHp: 40 + gameState.wave * 15,
-      reward: 15,
-    });
-
-    spawned++;
-
-    if (spawned >= enemyCount) {
-      gameState.waveSpawning = false;
-      clearWaveSpawnInterval();
-    }
-  }, 900 / gameState.gameSpeed);
-}
-
-function togglePause() {
-  gameState.isPaused = !gameState.isPaused;
-  document.getElementById('btn-pause').innerHTML = gameState.isPaused
-    ? '<i class="fa-solid fa-play"></i>'
-    : '<i class="fa-solid fa-pause"></i>';
-}
-
-function toggleSpeed() {
-  gameState.gameSpeed = gameState.gameSpeed === 1 ? 2 : 1;
-  document.getElementById('btn-speed').classList.toggle('text-yellow-400', gameState.gameSpeed === 2);
-}
+function toggleSpeed() { return sendCommand('speed', { speed: gameState.gameSpeed === 1 ? 2 : 1 }); }
 
 // ==========================================
 // MAIN GAME LOOP & RENDERING
 // ==========================================
-let lastTime = 0;
 
 function gameEngineLoop(timestamp) {
-  if (!gameState.isPaused) {
-    updateGameObjects();
+  // Interpolate only received visual positions; never predict movement, hits or rewards.
+  for (const visual of [...enemies, ...projectiles]) {
+    const fraction = Math.min(1, Math.max(0, (Date.now() - visual.receivedAt) / 100));
+    visual.x = visual.fromX + (visual.toX - visual.fromX) * fraction;
+    visual.y = visual.fromY + (visual.toY - visual.fromY) * fraction;
   }
   renderGameCanvas();
   gameLoopId = requestAnimationFrame(gameEngineLoop);
 }
 
-function updateGameObjects() {
-  // 1. Move Enemies along their curved path toward central Dzong
-  for (let i = enemies.length - 1; i >= 0; i--) {
-    const e = enemies[i];
-    const path = e.path;
-
-    e.distance += e.speed * gameState.gameSpeed;
-
-    if (e.distance >= path.length - 15) {
-      // Reached Dzong Fortress -> lose health
-      gameState.lives -= 1;
-      updateUI();
-      enemies.splice(i, 1);
-
-      if (gameState.lives <= 0) {
-        triggerGameEnd(false);
-      }
-      continue;
-    }
-
-    // Find the current segment of the sampled curve
-    while (e.sampleIndex < path.samples.length - 2 && e.distance > path.cumulative[e.sampleIndex + 1]) {
-      e.sampleIndex++;
-    }
-
-    const a = path.samples[e.sampleIndex];
-    const b = path.samples[e.sampleIndex + 1];
-    const segStart = path.cumulative[e.sampleIndex];
-    const segLength = path.cumulative[e.sampleIndex + 1] - segStart;
-    const t = segLength > 0 ? (e.distance - segStart) / segLength : 0;
-
-    e.x = a.x + (b.x - a.x) * t;
-    e.y = a.y + (b.y - a.y) * t;
-  }
-
-  const grid = new SpatialHashGrid(100);
-  for (const enemy of enemies) grid.add(enemy);
-
-  // 2. Tower Attacks
-  for (let t of towers) {
-    t.cooldown -= 1 * gameState.gameSpeed;
-    if (t.cooldown <= 0) {
-      // Find target enemy within range
-      const target = selectNearestEnemy(t, grid.nearby(t.x, t.y, t.range));
-
-      if (target) {
-        t.cooldown = t.fireRate;
-        projectiles.push({
-          x: t.x,
-          y: t.y,
-          targetX: target.x,
-          targetY: target.y,
-          targetEnemy: target,
-          damage: t.damage,
-          type: t.type,
-          speed: 8,
-        });
-      }
-    }
-  }
-
-  // 3. Move Projectiles
-  for (let i = projectiles.length - 1; i >= 0; i--) {
-    const p = projectiles[i];
-    const dx = p.targetX - p.x;
-    const dy = p.targetY - p.y;
-    const dist = Math.hypot(dx, dy);
-
-    if (dist < 8) {
-      // Hit Target
-      if (enemies.includes(p.targetEnemy)) {
-        p.targetEnemy.hp -= p.damage;
-        if (p.targetEnemy.hp <= 0) {
-          gameState.gold += p.targetEnemy.reward;
-          updateUI();
-          enemies = enemies.filter((e) => e !== p.targetEnemy);
-        }
-      }
-      projectiles.splice(i, 1);
-      continue;
-    }
-
-    p.x += (dx / dist) * p.speed * gameState.gameSpeed;
-    p.y += (dy / dist) * p.speed * gameState.gameSpeed;
-  }
-
-  // 4. Check Wave Completion
-  if (gameState.inWave && !gameState.waveSpawning && enemies.length === 0) {
-    gameState.inWave = false;
-    if (gameState.wave >= gameState.maxWave) {
-      triggerGameEnd(true);
-    } else {
-      pickNextWavePaths();
-    }
-    updateStartBattleButton();
-  }
-}
-
 function triggerGameEnd(isVictory) {
-  clearWaveSpawnInterval();
-  gameState.isPaused = true;
   openModal('modal-game-end');
 
   const title = document.getElementById('end-title');
   const subtitle = document.getElementById('end-subtitle');
   const starsDiv = document.getElementById('end-stars');
+  document.getElementById('end-score').textContent = `Score: ${currentSnapshot.game.state.result.score}`;
 
   if (isVictory) {
     title.innerText = 'VICTORY!';

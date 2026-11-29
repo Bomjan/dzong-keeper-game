@@ -6,8 +6,16 @@ public final class Projectile {
     private final int damage;
     private final double speed;
     private boolean spent;
+    private final long id;
+    private final String type;
 
     public Projectile(GamePath.Point position, int targetId, int damage, double speed) {
+        this(position, targetId, damage, speed, 0, "console");
+    }
+
+    public Projectile(GamePath.Point position, int targetId, int damage, double speed, long id, String type) {
+        this.id = id;
+        this.type = type;
         if (position == null || targetId <= 0 || damage <= 0
                 || speed <= 0 || !Double.isFinite(speed)) {
             throw new IllegalArgumentException("Invalid projectile");
@@ -17,6 +25,10 @@ public final class Projectile {
         this.damage = damage;
         this.speed = speed;
     }
+
+    public long id() { return id; }
+    public String type() { return type; }
+    public GamePath.Point position() { return position; }
 
     public int targetId() {
         return targetId;
