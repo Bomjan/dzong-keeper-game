@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BattleCamera } from './battle-camera.mjs';
 
 const SCALE = 20;
 const TOWER_COLORS = { archer: 0x415d44, cannon: 0x7c3d31, mage: 0x514668, guard: 0x344e68 };
@@ -14,7 +15,7 @@ function texture(name, repeatX = 1, repeatY = 1) {
 }
 
 const materials = {
-  grass: new THREE.MeshStandardMaterial({ map: texture('grass', 36, 36), color: 0x9cad8b, roughness: 1 }),
+  grass: new THREE.MeshStandardMaterial({ map: texture('grass', 108, 108), color: 0x9cad8b, roughness: 1 }),
   stone: new THREE.MeshStandardMaterial({ map: texture('stone', 2, 2), color: 0xb5afa0, roughness: 1 }),
   road: new THREE.MeshStandardMaterial({ map: texture('stone'), color: 0x9d9280, roughness: 1, side: THREE.DoubleSide }),
   plaster: new THREE.MeshStandardMaterial({ map: texture('plaster'), color: 0xf2e8d2, roughness: 1 }),
@@ -25,6 +26,16 @@ const materials = {
   dark: new THREE.MeshStandardMaterial({ color: 0x221d19, roughness: 0.9 }),
   leaves: new THREE.MeshStandardMaterial({ color: 0x334e39, roughness: 1 }),
   leavesLight: new THREE.MeshStandardMaterial({ color: 0x426247, roughness: 1 }),
+  raiderCloth: new THREE.MeshStandardMaterial({ color: 0x9b3f32, roughness: 1 }),
+  raiderArmor: new THREE.MeshStandardMaterial({ color: 0x454c50, metalness: 0.4, roughness: 0.7 }),
+  raiderSteel: new THREE.MeshStandardMaterial({ color: 0xb9b7a7, metalness: 0.6, roughness: 0.45 }),
+  raiderLeather: new THREE.MeshStandardMaterial({ color: 0x392c23, roughness: 1 }),
+  raiderSkin: new THREE.MeshStandardMaterial({ color: 0xb98560, roughness: 1 }),
+  healthBackground: new THREE.MeshBasicMaterial({ color: 0x211d19 }),
+  healthGreen: new THREE.MeshBasicMaterial({ color: 0x73b862 }),
+  healthRed: new THREE.MeshBasicMaterial({ color: 0xe46b55 }),
+  rangeFill: new THREE.MeshBasicMaterial({ color: 0xe5b150, transparent: true, opacity: 0.09, side: THREE.DoubleSide, depthWrite: false }),
+  rangeLine: new THREE.MeshBasicMaterial({ color: 0xf1d18e, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }),
 };
 
 function disposeMesh(group) {
@@ -45,6 +56,98 @@ function box(width, height, depth, material) {
     new THREE.BoxGeometry(width, height, depth),
     material
   );
+}
+
+function raider() {
+  const group = new THREE.Group();
+  const tunic = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.24, 0.34, 0.48, 6), materials.raiderCloth
+  );
+  tunic.position.y = 0.85;
+  group.add(tunic);
+  const chest = box(0.56, 0.48, 0.35, materials.raiderArmor);
+  chest.position.y = 1.17;
+  group.add(chest);
+  const belt = box(0.58, 0.1, 0.39, materials.raiderLeather);
+  belt.position.y = 0.94;
+  group.add(belt);
+  const buckle = box(0.12, 0.1, 0.04, materials.gold);
+  buckle.position.set(0, 0.94, 0.22);
+  group.add(buckle);
+
+  const legs = [];
+  const arms = [];
+  for (const side of [-1, 1]) {
+    const leg = new THREE.Group();
+    leg.position.set(side * 0.16, 0.66, 0);
+    const trousers = box(0.2, 0.43, 0.22, materials.raiderLeather);
+    trousers.position.y = -0.22;
+    leg.add(trousers);
+    const boot = box(0.23, 0.2, 0.35, materials.dark);
+    boot.position.set(0, -0.54, 0.06);
+    leg.add(boot);
+    group.add(leg);
+    legs.push(leg);
+
+    const arm = new THREE.Group();
+    arm.position.set(side * 0.39, 1.36, 0);
+    const sleeve = box(0.2, 0.39, 0.22, materials.raiderCloth);
+    sleeve.position.y = -0.18;
+    arm.add(sleeve);
+    const hand = box(0.17, 0.16, 0.19, materials.raiderSkin);
+    hand.position.y = -0.45;
+    arm.add(hand);
+    group.add(arm);
+    arms.push(arm);
+  }
+
+  const head = box(0.34, 0.33, 0.32, materials.raiderSkin);
+  head.position.set(0, 1.57, 0.03);
+  group.add(head);
+  const helmet = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.07, 0.28, 0.31, 6), materials.raiderArmor
+  );
+  helmet.position.y = 1.84;
+  group.add(helmet);
+  const brim = box(0.57, 0.07, 0.5, materials.raiderSteel);
+  brim.position.y = 1.71;
+  group.add(brim);
+  const visor = box(0.3, 0.07, 0.04, materials.dark);
+  visor.position.set(0, 1.6, 0.21);
+  group.add(visor);
+
+  const shield = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.31, 0.31, 0.09, 8), materials.raiderCloth
+  );
+  shield.rotation.x = Math.PI / 2;
+  shield.position.set(-0.07, -0.32, 0.2);
+  arms[0].add(shield);
+  const shieldBoss = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.09, 0.12, 0.13, 6), materials.raiderSteel
+  );
+  shieldBoss.rotation.x = Math.PI / 2;
+  shieldBoss.position.set(-0.07, -0.32, 0.28);
+  arms[0].add(shieldBoss);
+  const sword = box(0.09, 0.64, 0.05, materials.raiderSteel);
+  sword.position.set(0, -0.08, 0.18);
+  sword.rotation.z = -0.16;
+  arms[1].add(sword);
+  const crossguard = box(0.29, 0.06, 0.09, materials.gold);
+  crossguard.position.set(0.05, -0.39, 0.18);
+  arms[1].add(crossguard);
+
+  group.traverse((part) => { if (part.isMesh) part.castShadow = true; });
+  const health = new THREE.Group();
+  health.position.y = 2.2;
+  health.add(new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.1), materials.healthBackground));
+  const fillGeometry = new THREE.PlaneGeometry(1, 0.06);
+  fillGeometry.translate(0.5, 0, 0);
+  const fill = new THREE.Mesh(fillGeometry, materials.healthGreen);
+  fill.position.set(-0.4, 0, 0.006);
+  health.add(fill);
+  group.add(health);
+  group.userData = { legs, arms, health, healthFill: fill };
+  return group;
 }
 
 function taperedBlock(width, height, depth, material) {
@@ -277,14 +380,19 @@ function dzong() {
 }
 
 export class DzongScene {
-  constructor(canvas) {
+  constructor(canvas, onCameraChange = () => {}) {
     this.canvas = canvas;
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x9eaaa3);
-    this.scene.fog = new THREE.Fog(0x9eaaa3, 65, 115);
-    this.camera = new THREE.PerspectiveCamera(52, 1, 0.1, 180);
+    this.scene.fog = new THREE.Fog(0x9eaaa3, 95, 260);
+    this.camera = new THREE.PerspectiveCamera(52, 1, 0.1, 400);
     this.camera.position.set(0, 17, 35);
     this.camera.lookAt(0, 1.5, 0);
+    this.cameraController = new BattleCamera(this.camera, canvas, () => {
+      this.needsOcclusionUpdate = true;
+      this.camera.updateMatrixWorld();
+      onCameraChange();
+    });
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -303,6 +411,14 @@ export class DzongScene {
     this.warriorMeshes = new Map();
     this.staticGroup = new THREE.Group();
     this.scene.add(this.staticGroup);
+    this.rangeIndicator = new THREE.Group();
+    const rangeFill = new THREE.Mesh(new THREE.CircleGeometry(1, 64), materials.rangeFill);
+    const rangeLine = new THREE.Mesh(new THREE.RingGeometry(0.99, 1, 64), materials.rangeLine);
+    rangeFill.rotation.x = rangeLine.rotation.x = -Math.PI / 2;
+    rangeLine.position.y = 0.01;
+    this.rangeIndicator.add(rangeFill, rangeLine);
+    this.rangeIndicator.visible = false;
+    this.scene.add(this.rangeIndicator);
     this.scene.add(new THREE.HemisphereLight(0xdce7e4, 0x6b6556, 1.45));
     const sun = new THREE.DirectionalLight(0xffedcf, 3.1);
     sun.position.set(-17, 29, 13);
@@ -315,20 +431,21 @@ export class DzongScene {
     this.scene.add(sun);
   }
 
-  resize(width, height, paths, spots) {
+  resize(width, height, paths, spots, viewportWidth = width, viewportHeight = height) {
     this.width = width;
     this.height = height;
-    this.camera.aspect = width / height;
-    this.camera.fov = width < 700 ? 64 : 52;
-    this.camera.position.set(0, width < 700 ? 25 : 17, width < 700 ? 46 : 35);
-    this.camera.lookAt(0, 1.5, 0);
-    this.camera.updateProjectionMatrix();
-    this.renderer.setSize(width, height);
+    this.cameraController.resize(viewportWidth, viewportHeight, width / SCALE, height / SCALE);
+    this.needsOcclusionUpdate = true;
+    this.renderer.setSize(viewportWidth, viewportHeight);
+    const layoutKey = `${width}:${height}:${spots.map(spot => `${spot.id},${spot.x},${spot.y}`).join(';')}`;
+    if (layoutKey === this.layoutKey) return;
+    this.layoutKey = layoutKey;
     disposeMesh(this.staticGroup);
     this.staticGroup.clear();
     this.markers = [];
 
-    const ground = box(200, 0.35, 200, materials.grass);
+    // Extend past the overview camera's fog horizon, including portrait zoom.
+    const ground = box(600, 0.35, 600, materials.grass);
     ground.position.y = -0.26;
     ground.receiveShadow = true;
     this.staticGroup.add(ground);
@@ -348,6 +465,15 @@ export class DzongScene {
     }
     const centralDzong = dzong();
     centralDzong.scale.setScalar(1.45);
+    // Only the fortress fades; towers and terrain keep their own materials.
+    const buildingMaterials = new Map();
+    centralDzong.traverse(part => {
+      if (!part.isMesh) return;
+      if (!buildingMaterials.has(part.material)) buildingMaterials.set(part.material, part.material.clone());
+      part.material = buildingMaterials.get(part.material);
+    });
+    this.dzongBuilding = centralDzong;
+    this.dzongMaterials = [...buildingMaterials.values()];
     this.staticGroup.add(centralDzong);
 
     for (const spot of spots) {
@@ -367,7 +493,24 @@ export class DzongScene {
     this.pointer.set((clientX - rect.left) / rect.width * 2 - 1,
       -(clientY - rect.top) / rect.height * 2 + 1);
     this.raycaster.setFromCamera(this.pointer, this.camera);
-    return this.raycaster.intersectObjects(this.markers)[0]?.object.userData.spotId ?? null;
+    const targets = [...this.towerMeshes.values(), ...this.markers];
+    let hit = this.raycaster.intersectObjects(targets, true)[0]?.object;
+    while (hit) {
+      if (hit.userData.spotId !== undefined) return hit.userData.spotId;
+      hit = hit.parent;
+    }
+    return null;
+  }
+
+  projectSpot(spot) {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.camera.updateMatrixWorld();
+    const projected = position(spot.x, spot.y, this.width, this.height, spot.tower ? 1.6 : 0.15)
+      .project(this.camera);
+    return {
+      x: rect.left + (projected.x + 1) * rect.width / 2,
+      y: rect.top + (1 - projected.y) * rect.height / 2,
+    };
   }
 
   syncMeshes(items, meshes, create, elevation) {
@@ -391,9 +534,36 @@ export class DzongScene {
   }
 
   render(spots, towers, enemies, projectiles, warriors, selectedSpot, selectedTower) {
+    const target = selectedTower || selectedSpot;
+    if (this.dzongBuilding && (target !== this.occlusionTarget || this.needsOcclusionUpdate)) {
+      this.scene.updateMatrixWorld(true);
+      this.camera.updateMatrixWorld();
+      let obscured = false;
+      if (target) {
+        const point = position(target.x, target.y, this.width, this.height, selectedTower ? 1.6 : 0.12);
+        const direction = point.clone().sub(this.camera.position);
+        const ray = new THREE.Raycaster(this.camera.position, direction.clone().normalize(), 0, direction.length() - 0.1);
+        obscured = ray.intersectObject(this.dzongBuilding, true).length > 0;
+      }
+      for (const material of this.dzongMaterials) {
+        material.transparent = obscured;
+        material.opacity = obscured ? 0.3 : 1;
+        material.depthWrite = !obscured;
+        material.needsUpdate = true;
+      }
+      this.occlusionTarget = target;
+      this.needsOcclusionUpdate = false;
+    }
+    if (this.rangeIndicator) {
+      this.rangeIndicator.visible = !!selectedTower;
+      if (selectedTower) {
+        this.rangeIndicator.position.copy(position(selectedTower.x, selectedTower.y, this.width, this.height, 0.055));
+        this.rangeIndicator.scale.setScalar(selectedTower.range / SCALE);
+      }
+    }
     for (const marker of this.markers) {
       const spot = spots.find((item) => item.id === marker.userData.spotId);
-      const selected = spot === selectedSpot;
+      const selected = spot === selectedSpot || (spot?.tower && spot.tower === selectedTower);
       marker.material.color.setHex(selected ? 0xe7d4a8 : spot?.tower ? 0x6d6659 : 0xb5aa91);
       marker.material.emissive.setHex(selected ? 0x483719 : spot?.tower ? 0x000000 : 0x18130b);
     }
@@ -415,23 +585,38 @@ export class DzongScene {
         new THREE.MeshStandardMaterial({ color: TOWER_COLORS[tower.type], roughness: 1 }));
       banner.position.set(0.77, 1.35, 0.72);
       group.add(banner);
+      group.userData.banner = banner;
+      group.userData.spotId = tower.spot.id;
       return group;
     }, 0.12);
     for (const tower of towers) {
       const mesh = this.towerMeshes.get(tower);
       mesh.scale.setScalar(1 + (tower.level - 1) * 0.09);
-      mesh.children[5].material.emissive.setHex(tower === selectedTower ? 0x44351e : 0x000000);
+      mesh.userData.banner.material.emissive.setHex(tower === selectedTower ? 0x44351e : 0x000000);
     }
-    this.syncMeshes(enemies, this.enemyMeshes, () => {
-      const mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(0.57, 12, 8),
-        new THREE.MeshStandardMaterial({ color: 0xb34843, roughness: 0.45 })
-      );
-      mesh.castShadow = true;
-      return mesh;
-    }, 0.65);
+    this.syncMeshes(enemies, this.enemyMeshes, raider, 0.06);
     for (const enemy of enemies) {
-      this.enemyMeshes.get(enemy).scale.y = Math.max(0.5, enemy.hp / enemy.maxHp);
+      const mesh = this.enemyMeshes.get(enemy);
+      const stride = (enemy.distance || 0) * 0.18;
+      const swing = Math.sin(stride);
+      mesh.userData.legs[0].rotation.x = swing * 0.5;
+      mesh.userData.legs[1].rotation.x = -swing * 0.5;
+      mesh.userData.arms[0].rotation.x = -swing * 0.2;
+      mesh.userData.arms[1].rotation.x = swing * 0.3;
+      mesh.position.y += Math.abs(swing) * 0.04;
+
+      const samples = enemy.path?.samples;
+      const index = Math.min(enemy.sampleIndex || 0, (samples?.length || 2) - 2);
+      if (samples?.[index] && samples[index + 1]) {
+        const from = samples[index];
+        const to = samples[index + 1];
+        mesh.rotation.y = Math.atan2(to.x - from.x, to.y - from.y);
+      }
+      const ratio = Math.max(0, Math.min(1, enemy.hp / enemy.maxHp));
+      mesh.userData.health.visible = ratio < 1;
+      mesh.userData.health.quaternion.copy(mesh.quaternion).invert().multiply(this.camera.quaternion);
+      mesh.userData.healthFill.scale.x = 0.8 * ratio;
+      mesh.userData.healthFill.material = ratio > 0.4 ? materials.healthGreen : materials.healthRed;
     }
     this.syncMeshes(projectiles, this.projectileMeshes, (shot) => new THREE.Mesh(
       new THREE.SphereGeometry(0.18, 8, 6),

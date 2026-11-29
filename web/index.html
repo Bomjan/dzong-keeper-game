@@ -3,416 +3,148 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script type="importmap">
-    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.js"}}
-  </script>
+  <meta name="theme-color" content="#172820">
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.js"}}</script>
   <title>The Last Dzong Keeper</title>
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Font Awesome Icons -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <!-- Google Fonts -->
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <!-- Tailwind Config -->
-  <script src="js/tailwind-config.js"></script>
-  <!-- Custom Styles -->
+  <link rel="preload" href="assets/fonts/marcellus.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="assets/fonts/inter-regular.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="css/style.css">
 </head>
-<body class="w-screen h-screen relative flex flex-col justify-center items-center bg-[#0F0B09]">
-
-  <!-- ========================================== -->
-  <!-- 1. MAIN MENU SCREEN                        -->
-  <!-- ========================================== -->
-  <div id="screen-main-menu" class="absolute inset-0 flex flex-col items-center justify-center z-10 bg-[#0F0B09] bg-opacity-95 p-4">
-    <div class="text-center mb-10">
-      <h1 class="text-7xl font-cinzel font-black tracking-wider text-gold-gradient drop-shadow-lg mb-2">
-        THE LAST DZONG KEEPER
-      </h1>
-      <div class="w-full max-w-md h-[2px] bg-gradient-to-r from-transparent via-[#D8982D] to-transparent mx-auto my-3"></div>
-      <p class="font-cinzel tracking-[0.3em] text-lg text-[#E5B150] opacity-90">
-        DEFEND. UPGRADE. PROTECT.
-      </p>
+<body>
+<svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs><symbol id="icon-dzong" viewBox="0 0 24 24"><path d="M3 10 12 4l9 6M5 10h14M6 10v10h12V10M9 20v-5h6v5M8 7V4m8 3V4M3 21h18"/></symbol><symbol id="icon-play" viewBox="0 0 24 24"><path d="m9 5 10 7-10 7Z"/></symbol><symbol id="icon-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol><symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol><symbol id="icon-back" viewBox="0 0 24 24"><path d="m10 5-7 7 7 7M3 12h18"/></symbol><symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol><symbol id="icon-undo" viewBox="0 0 24 24"><path d="m8 4-5 5 5 5M3 9h11a7 7 0 0 1 0 14"/></symbol><symbol id="icon-redo" viewBox="0 0 24 24"><path d="m16 4 5 5-5 5M21 9H10a7 7 0 0 0 0 14"/></symbol><symbol id="icon-settings" viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM9 3l-.6 3-2.5 1-2.5-1-2 3 2 2v3l-2 2 2 3 2.5-1 2.5 1 .6 3h6l.6-3 2.5-1 2.5 1 2-3-2-2v-3l2-2-2-3-2.5 1-2.5-1L15 3Z"/></symbol><symbol id="icon-heart" viewBox="0 0 24 24"><path d="M20.5 5.5a5 5 0 0 0-7 0L12 7l-1.5-1.5a5 5 0 0 0-7 7L12 21l8.5-8.5a5 5 0 0 0 0-7Z"/></symbol><symbol id="icon-coin" viewBox="0 0 24 24"><path d="M20 8c0 2-3.6 4-8 4s-8-2-8-4 3.6-4 8-4 8 2 8 4ZM4 8v5c0 2 3.6 4 8 4s8-2 8-4V8M4 13v4c0 2 3.6 4 8 4s8-2 8-4v-4"/></symbol><symbol id="icon-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v11H3ZM9 21v-8h6v8"/></symbol><symbol id="icon-expand" viewBox="0 0 24 24"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></symbol><symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol><symbol id="icon-archer" viewBox="0 0 24 24"><path d="M16 3c4 3 6 6 6 9s-2 6-6 9V3ZM2 12h17m-3-3 3 3-3 3"/></symbol><symbol id="icon-cannon" viewBox="0 0 24 24"><path d="m4 13 14-8 3 6-14 6ZM5 17a3 3 0 1 0 6 0M3 21h15M13 15l3 6"/></symbol><symbol id="icon-mage" viewBox="0 0 24 24"><path d="M12 3c2 4 7 7 7 12a7 7 0 0 1-14 0c0-3 2-6 4-8 0 4 2 5 2 5s3-4 1-9Z"/></symbol><symbol id="icon-guard" viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6ZM9 12l2 2 4-5"/></symbol><symbol id="icon-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/></symbol><symbol id="icon-info" viewBox="0 0 24 24"><path d="M12 11v6m0-10v1M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z"/></symbol><symbol id="icon-map" viewBox="0 0 24 24"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2ZM9 3v16M15 5v16"/></symbol></defs></svg>
+  <main id="screen-main-menu" class="menu-screen">
+    <div class="menu-shade" aria-hidden="true"></div>
+    <header class="menu-brand"><svg class="icon" aria-hidden="true"><use href="#icon-dzong"/></svg><span>Dzong keeper</span></header>
+    <div class="menu-content">
+      <h1>The last<br>Dzong keeper</h1>
+      <p class="menu-intro">Build your defenses around the Dzong. Hold the roads through five waves of raiders.</p>
+      <nav class="menu-navigation" aria-label="Main menu">
+        <button class="primary-button menu-play" onclick="showScreen('screen-mode-select')">Begin defense <svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></button>
+        <div class="menu-secondary">
+          <button onclick="openModal('modal-options')">Settings</button>
+          <button onclick="openModal('modal-how-to-play')">How to play</button>
+        </div>
+        <a class="investigation-link" href="investigation.html"><svg class="icon" aria-hidden="true"><use href="#icon-map"/></svg> Explore the investigation map</a>
+      </nav>
     </div>
+    <footer class="menu-footer"><span>Single-player strategy</span><span class="photo-caption">Punakha Dzong, Bhutan <small>Photograph by Nihar Modi</small></span></footer>
+  </main>
 
-    <!-- Main Menu Buttons -->
-    <div class="flex flex-col gap-4 w-80 font-cinzel">
-      <button onclick="showScreen('screen-mode-select')" 
-        class="py-3 px-6 bg-gradient-to-r from-[#2C1A10] via-[#4A2E1A] to-[#2C1A10] border-2 border-[#D8982D] text-[#FFF2A1] hover:text-white hover:border-[#FFF2A1] transition-all duration-200 rounded-md font-bold tracking-widest flex items-center justify-center gap-3 shadow-lg hover:scale-105 active:scale-95">
-        <i class="fa-solid fa-play text-xs text-[#D8982D]"></i> PLAY
-      </button>
-
-      <button onclick="openModal('modal-options')" 
-        class="py-3 px-6 bg-gradient-to-r from-[#2C1A10] via-[#4A2E1A] to-[#2C1A10] border-2 border-[#7A5229] text-[#E5B150] hover:border-[#D8982D] hover:text-[#FFF2A1] transition-all duration-200 rounded-md font-bold tracking-widest flex items-center justify-center gap-3 shadow-lg hover:scale-105 active:scale-95">
-        <i class="fa-solid fa-gear text-xs text-[#7A5229]"></i> OPTIONS
-      </button>
-
-      <a href="investigation.html"
-        class="py-3 px-6 bg-gradient-to-r from-[#2C1A10] via-[#4A2E1A] to-[#2C1A10] border-2 border-[#7A5229] text-[#E5B150] hover:border-[#D8982D] hover:text-[#FFF2A1] transition-all duration-200 rounded-md font-bold tracking-widest flex items-center justify-center gap-3 shadow-lg">
-        <i class="fa-solid fa-map"></i> INVESTIGATION MAP
-      </a>
-
-      <button onclick="openModal('modal-how-to-play')" 
-        class="py-3 px-6 bg-gradient-to-r from-[#2C1A10] via-[#4A2E1A] to-[#2C1A10] border-2 border-[#7A5229] text-[#E5B150] hover:border-[#D8982D] hover:text-[#FFF2A1] transition-all duration-200 rounded-md font-bold tracking-widest flex items-center justify-center gap-3 shadow-lg hover:scale-105 active:scale-95">
-        <i class="fa-solid fa-circle-info text-xs text-[#7A5229]"></i> HOW TO PLAY
-      </button>
-
-      <button onclick="exitGame()" 
-        class="py-3 px-6 bg-gradient-to-r from-[#2C1A10] via-[#4A2E1A] to-[#2C1A10] border-2 border-[#7A5229] text-[#E5B150] hover:border-[#D8982D] hover:text-[#FFF2A1] transition-all duration-200 rounded-md font-bold tracking-widest flex items-center justify-center gap-3 shadow-lg hover:scale-105 active:scale-95">
-        <i class="fa-solid fa-xmark text-xs text-[#7A5229]"></i> EXIT
-      </button>
+  <section id="screen-mode-select" class="mode-screen hidden" aria-labelledby="difficulty-heading">
+    <header class="mode-topbar"><button class="text-button" onclick="showScreen('screen-main-menu')"><svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg> Back</button><span>Dzong keeper</span></header>
+    <div class="mode-content">
+      <div class="mode-intro"><h2 id="difficulty-heading">Choose your challenge.</h2><p>Choose the strength of the raiding parties.</p></div>
+      <div class="difficulty-grid">
+        <article class="difficulty-card difficulty-easy">
+          <div class="difficulty-emblem" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#icon-dzong"/></svg></div>
+          <div class="difficulty-title"><h3>Easy</h3></div>
+          <p class="difficulty-description">Build with extra resources.</p><p class="difficulty-detail">Smaller waves and more starting gold.</p>
+          <dl class="difficulty-facts"><div><dt>Starting gold</dt><dd><svg class="icon" aria-hidden="true"><use href="#icon-coin"/></svg>250</dd></div><div><dt>First wave</dt><dd>12</dd></div></dl>
+          <button class="secondary-button" onclick="selectDifficulty('Easy')" aria-label="START EASY">Defend on easy<svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></button>
+        </article>
+        <article class="difficulty-card difficulty-normal">
+          <div class="difficulty-emblem" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#icon-dzong"/></svg></div>
+          <div class="difficulty-title"><h3>Normal</h3><span class="difficulty-recommendation">Recommended</span></div>
+          <p class="difficulty-description">A balanced starting point.</p><p class="difficulty-detail">Standard waves and starting resources.</p>
+          <dl class="difficulty-facts"><div><dt>Starting gold</dt><dd><svg class="icon" aria-hidden="true"><use href="#icon-coin"/></svg>150</dd></div><div><dt>First wave</dt><dd>15</dd></div></dl>
+          <button class="primary-button" onclick="selectDifficulty('Normal')" aria-label="START NORMAL">Defend on normal<svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></button>
+        </article>
+        <article class="difficulty-card difficulty-hard">
+          <div class="difficulty-emblem" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#icon-dzong"/></svg></div>
+          <div class="difficulty-title"><h3>Hard</h3></div>
+          <p class="difficulty-description">Face the strongest raiders.</p><p class="difficulty-detail">Larger waves with less starting gold.</p>
+          <dl class="difficulty-facts"><div><dt>Starting gold</dt><dd><svg class="icon" aria-hidden="true"><use href="#icon-coin"/></svg>100</dd></div><div><dt>First wave</dt><dd>20</dd></div></dl>
+          <button class="secondary-button" onclick="selectDifficulty('Hard')" aria-label="START HARD">Defend on hard<svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></button>
+        </article>
+      </div>
+      <p class="mode-note">Every difficulty has five waves, five lives, and twelve build pads.</p>
     </div>
+  </section>
+
+  <section id="screen-gameplay" class="hidden" aria-label="Dzong defense">
+    <canvas id="gameCanvas" tabindex="0" aria-label="Battlefield. Use the battle map for keyboard tower placement."></canvas>
+    <div class="game-hud">
+      <div class="resource-panel"><div class="resource-stat" title="Fortress lives"><svg class="icon" aria-hidden="true"><use href="#icon-heart"/></svg><div><span class="stat-label">Lives</span><span id="ui-lives">5</span></div></div><div class="resource-stat" title="Gold available"><svg class="icon" aria-hidden="true"><use href="#icon-coin"/></svg><div><span class="stat-label">Gold</span><span id="ui-gold">150</span></div></div></div>
+      <div class="wave-panel"><div><span class="stat-label">Wave</span><strong><span id="ui-wave-current">0</span><span class="wave-slash"> / </span><span id="ui-wave-max">5</span></strong></div><div class="wave-track" aria-hidden="true"><span id="ui-wave-progress"></span></div></div>
+      <div class="action-panel" role="group" aria-label="Battle controls">
+        <button id="btn-undo" onclick="undoTowerEdit()" title="Undo tower edit" aria-label="Undo tower edit" disabled><svg class="icon" aria-hidden="true"><use href="#icon-undo"/></svg></button>
+        <button id="btn-redo" onclick="redoTowerEdit()" title="Redo tower edit" aria-label="Redo tower edit" disabled><svg class="icon" aria-hidden="true"><use href="#icon-redo"/></svg></button>
+        <span class="control-divider" aria-hidden="true"></span>
+        <button id="btn-pause" onclick="togglePause()" title="Pause battle" aria-label="Pause battle"><svg class="icon" aria-hidden="true"><use href="#icon-pause"/></svg></button>
+        <button id="btn-speed" onclick="toggleSpeed()" title="Change game speed" aria-label="Change game speed" aria-pressed="false"><span id="ui-speed">1×</span></button>
+        <button onclick="openModal('modal-options')" title="Settings" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#icon-settings"/></svg></button>
+      </div>
+    </div>
+    <div id="scene-status" role="status">Select a build pad to place a tower.</div>
+    <div id="camera-controls" class="camera-controls hidden" role="group" aria-label="Battlefield camera">
+      <div class="camera-heading"><span>Camera</span><span id="camera-direction" title="Current camera side">S</span></div>
+      <div class="camera-buttons">
+        <button onclick="cameraAction('left')" aria-label="Rotate camera left" title="Rotate left (Q)"><svg class="icon" aria-hidden="true"><use href="#icon-undo"/></svg></button>
+        <button id="btn-camera-north" onclick="cameraAction('north')" aria-label="View North road" title="View North road (N)">N</button>
+        <button onclick="cameraAction('right')" aria-label="Rotate camera right" title="Rotate right (E)"><svg class="icon" aria-hidden="true"><use href="#icon-redo"/></svg></button>
+        <span class="control-divider" aria-hidden="true"></span>
+        <button onclick="cameraAction('out')" aria-label="Zoom out" title="Zoom out (-)">−</button>
+        <button id="btn-camera-reset" onclick="cameraAction('reset')" aria-label="Reset camera" title="Reset view (R)"><svg class="icon" aria-hidden="true"><use href="#icon-home"/></svg></button>
+        <button onclick="cameraAction('in')" aria-label="Zoom in" title="Zoom in (+)">+</button>
+      </div>
+    </div>
+    <aside id="battle-minimap" class="battle-minimap" aria-label="Battlefield minimap">
+      <div class="minimap-header"><h2>Battle map</h2><div class="minimap-controls">
+        <button class="minimap-expand" aria-label="Enlarge minimap" aria-pressed="false" title="Enlarge minimap"><svg class="icon" aria-hidden="true"><use href="#icon-expand"/></svg></button>
+        <button class="minimap-collapse" aria-label="Hide minimap" aria-expanded="true" aria-controls="minimap-body" title="Show or hide minimap"><svg class="icon" aria-hidden="true"><use href="#icon-chevron"/></svg></button>
+      </div></div>
+      <div id="minimap-body" class="minimap-body"><div class="minimap-map"></div><p class="minimap-summary" aria-live="polite"></p>
+        <div class="minimap-legend" aria-hidden="true"><span class="legend-pad">Pad</span><span class="legend-tower">Tower</span><span class="legend-enemy">Raider</span></div>
+        <p class="minimap-hint">Select a pad to build or manage a tower.</p>
+      </div>
+    </aside>
+    <div id="battle-start-control"><button id="btn-start-battle" class="primary-button" onclick="startNextWave()" aria-keyshortcuts="Space" title="Start battle (Space)"><svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg><span>Start battle</span><kbd class="battle-shortcut" aria-hidden="true">Space</kbd></button></div>
+    <div id="build-drawer" class="tower-popover hidden" role="dialog" aria-label="Build tower">
+      <div class="popover-header"><div><h3 class="popover-title">Build a defense</h3><p class="popover-description">Choose a tower for this position.</p></div><button onclick="closeBuildDrawer()" class="popover-close" aria-label="Close build panel"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+      <div class="build-options">
+        <button onclick="buildTower('archer')" data-tower="archer" data-cost="50" class="build-option"><span class="tower-symbol tower-symbol--archer"><svg class="icon" aria-hidden="true"><use href="#icon-archer"/></svg></span><span class="build-option-name">Archer</span><span class="build-option-role">Fast shots</span><span class="build-option-cost"><svg class="icon" aria-hidden="true"><use href="#icon-coin"/></svg>50</span></button>
+        <button onclick="buildTower('cannon')" data-tower="cannon" data-cost="100" class="build-option"><span class="tower-symbol tower-symbol--cannon"><svg class="icon" aria-hidden="true"><use href="#icon-cannon"/></svg></span><span class="build-option-name">Cannon</span><span class="build-option-role">Heavy damage</span><span class="build-option-cost"><svg class="icon" aria-hidden="true"><use href="#icon-coin"/></svg>100</span></button>
+        <button onclick="buildTower('mage')" data-tower="mage" data-cost="150" class="build-option"><span class="tower-symbol tower-symbol--mage"><svg class="icon" aria-hidden="true"><use href="#icon-mage"/></svg></span><span class="build-option-name">Wizard</span><span class="build-option-role">Magic attacks</span><span class="build-option-cost"><svg class="icon" aria-hidden="true"><use href="#icon-coin"/></svg>150</span></button>
+        <button onclick="buildTower('guard')" data-tower="guard" data-cost="75" class="build-option"><span class="tower-symbol tower-symbol--guard"><svg class="icon" aria-hidden="true"><use href="#icon-guard"/></svg></span><span class="build-option-name">Guard</span><span class="build-option-role">Close defense</span><span class="build-option-cost"><svg class="icon" aria-hidden="true"><use href="#icon-coin"/></svg>75</span></button>
+      </div>
+    </div>
+    <div id="tower-upgrade-drawer" class="tower-popover hidden" role="dialog" aria-label="Manage tower">
+      <div class="popover-header"><div id="upgrade-info"><h3 id="upgrade-tower-name" class="popover-title">Archer tower</h3><p id="upgrade-tower-level" class="popover-description">Level 1</p></div><button onclick="closeUpgradeDrawer()" class="popover-close" aria-label="Close tower panel"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+      <p id="upgrade-hint" class="tower-hint" role="status"></p><div class="tower-actions">
+        <button id="btn-upgrade-tower" onclick="upgradeSelectedTower()" class="tower-action tower-action--upgrade"><span>Upgrade</span><span><span id="upgrade-cost">75</span> gold</span></button>
+        <button onclick="sellSelectedTower()" class="tower-action tower-action--sell"><span>Sell tower</span><span><span id="sell-value">25</span> gold</span></button>
+      </div>
+    </div>
+  </section>
+
+  <div id="modal-options" class="modal-overlay hidden">
+    <section class="settings-dialog dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <button onclick="closeModal('modal-options')" class="dialog-close" aria-label="Close settings"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button>
+      <h2 id="settings-title">Settings</h2><p class="dialog-intro">Make the battlefield comfortable.</p>
+      <label class="preference-row"><span><strong>Camera hints</strong><small>Show the camera controls reminder.</small></span><input type="checkbox" checked onchange="document.getElementById('scene-status').hidden = !this.checked"><span class="switch" aria-hidden="true"></span></label>
+      <label class="preference-row"><span><strong>Reduce motion</strong><small>Use immediate interface transitions.</small></span><input type="checkbox" onchange="document.documentElement.classList.toggle('reduce-motion', this.checked)"><span class="switch" aria-hidden="true"></span></label>
+      <div class="shortcut-guide"><div><span>Rotate</span><span><kbd>Q</kbd><kbd>E</kbd></span></div><div><span>North road</span><kbd>N</kbd></div><div><span>Reset view</span><kbd>R</kbd></div><div><span>Zoom</span><span><kbd>−</kbd><kbd>+</kbd></span></div></div>
+      <div class="dialog-actions"><button class="primary-button" onclick="closeModal('modal-options')">Done</button><button class="text-button" onclick="closeModal('modal-options'); showScreen('screen-mode-select')">Change difficulty</button></div>
+    </section>
   </div>
-
-
-  <!-- ========================================== -->
-  <!-- 2. MODE SELECT SCREEN (EASY, NORMAL, HARD)  -->
-  <!-- ========================================== -->
-  <div id="screen-mode-select" class="absolute inset-0 flex flex-col items-center justify-center z-10 bg-[#0F0B09] p-6 hidden">
-    <!-- Top Bar with Back Button -->
-    <div class="absolute top-8 left-8 flex items-center gap-4">
-      <button onclick="showScreen('screen-main-menu')" 
-        class="py-2 px-5 bg-[#2C1A10] border border-[#D8982D] text-[#E5B150] font-cinzel font-bold text-sm hover:text-white hover:border-[#FFF2A1] transition rounded flex items-center gap-2">
-        <i class="fa-solid fa-arrow-left"></i> BACK
-      </button>
-    </div>
-
-    <h2 class="text-5xl font-cinzel font-bold text-gold-gradient tracking-wide mb-12">
-      SELECT DIFFICULTY
-    </h2>
-
-    <!-- 3 Difficulty Cards -->
-    <div class="grid grid-cols-3 gap-8 w-full max-w-4xl">
-      <!-- Easy Mode -->
-      <div onclick="selectDifficulty('Easy')" 
-        class="group cursor-pointer bg-gradient-to-b from-[#281B13] to-[#17100B] border-2 border-[#7A5229] hover:border-[#D8982D] rounded-xl p-6 flex flex-col items-center justify-between text-center transition-all duration-300 transform hover:-translate-y-2 hover:shadow-[0_0_20px_rgba(216,152,45,0.3)]">
-        <div class="text-[#E5B150] font-cinzel text-2xl font-bold mb-2 group-hover:text-[#FFF2A1]">EASY</div>
-        <div class="text-xs text-gray-400 mb-6 font-sans">Slower enemy waves, higher starting gold, lower enemy damage.</div>
-        <div class="flex gap-2 text-2xl mb-6">
-          <i id="star-easy-1" class="fa-solid fa-star text-[#E5B150]"></i>
-          <i id="star-easy-2" class="fa-solid fa-star text-[#E5B150]"></i>
-          <i id="star-easy-3" class="fa-solid fa-star text-[#E5B150]"></i>
-        </div>
-        <button class="w-full py-2 bg-[#4A2E1A] group-hover:bg-[#D8982D] group-hover:text-black font-cinzel font-bold rounded transition-colors text-sm">
-          START EASY
-        </button>
-      </div>
-
-      <!-- Normal Mode -->
-      <div onclick="selectDifficulty('Normal')" 
-        class="group cursor-pointer bg-gradient-to-b from-[#281B13] to-[#17100B] border-2 border-[#7A5229] hover:border-[#D8982D] rounded-xl p-6 flex flex-col items-center justify-between text-center transition-all duration-300 transform hover:-translate-y-2 hover:shadow-[0_0_20px_rgba(216,152,45,0.3)] relative">
-        <span class="absolute -top-3 bg-[#D8982D] text-black text-[10px] font-bold px-3 py-0.5 rounded-full font-cinzel">RECOMMENDED</span>
-        <div class="text-[#E5B150] font-cinzel text-2xl font-bold mb-2 group-hover:text-[#FFF2A1]">NORMAL</div>
-        <div class="text-xs text-gray-400 mb-6 font-sans">Standard enemy speed & health. Designed strategy balance.</div>
-        <div class="flex gap-2 text-2xl mb-6">
-          <i id="star-normal-1" class="fa-solid fa-star text-[#E5B150]"></i>
-          <i id="star-normal-2" class="fa-solid fa-star text-[#E5B150]"></i>
-          <i id="star-normal-3" class="fa-regular fa-star text-gray-600"></i>
-        </div>
-        <button class="w-full py-2 bg-[#4A2E1A] group-hover:bg-[#D8982D] group-hover:text-black font-cinzel font-bold rounded transition-colors text-sm">
-          START NORMAL
-        </button>
-      </div>
-
-      <!-- Hard Mode -->
-      <div onclick="selectDifficulty('Hard')" 
-        class="group cursor-pointer bg-gradient-to-b from-[#281B13] to-[#17100B] border-2 border-[#7A5229] hover:border-[#D8982D] rounded-xl p-6 flex flex-col items-center justify-between text-center transition-all duration-300 transform hover:-translate-y-2 hover:shadow-[0_0_20px_rgba(216,152,45,0.3)]">
-        <div class="text-[#E5B150] font-cinzel text-2xl font-bold mb-2 group-hover:text-[#FFF2A1]">HARD</div>
-        <div class="text-xs text-gray-400 mb-6 font-sans">Fast relentless slime surges! Precision tower placement needed.</div>
-        <div class="flex gap-2 text-2xl mb-6">
-          <i id="star-hard-1" class="fa-regular fa-star text-gray-600"></i>
-          <i id="star-hard-2" class="fa-regular fa-star text-gray-600"></i>
-          <i id="star-hard-3" class="fa-regular fa-star text-gray-600"></i>
-        </div>
-        <button class="w-full py-2 bg-[#4A2E1A] group-hover:bg-[#D8982D] group-hover:text-black font-cinzel font-bold rounded transition-colors text-sm">
-          START HARD
-        </button>
-      </div>
-    </div>
+  <div id="modal-how-to-play" class="modal-overlay hidden">
+    <section class="guide-dialog dialog" role="dialog" aria-modal="true" aria-labelledby="guide-title">
+      <button onclick="closeModal('modal-how-to-play')" class="dialog-close" aria-label="Close guide"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button>
+      <h2 id="guide-title">Hold the roads.</h2><p class="dialog-intro">Five waves stand between the raiders and the Dzong.</p>
+      <div class="guide-step"><svg class="icon" aria-hidden="true"><use href="#icon-map"/></svg><div><h3>Read the battle map</h3><p>Highlighted roads show where the next attack will arrive. Two roads are active in each wave.</p></div></div>
+      <div class="guide-step"><svg class="icon" aria-hidden="true"><use href="#icon-dzong"/></svg><div><h3>Build your defense</h3><p>Select a numbered pad on the map or a stone pad on the field. Spend gold on towers, then select a tower to upgrade or sell it.</p></div></div>
+      <div class="guide-step"><svg class="icon" aria-hidden="true"><use href="#icon-guard"/></svg><div><h3>Protect the fortress</h3><p>Select Start battle or press Space when you’re ready. Each raider that reaches the Dzong costs a life. Keep at least one life through the final wave.</p></div></div>
+      <div class="guide-towers"><span><svg class="icon" aria-hidden="true"><use href="#icon-archer"/></svg>Archer</span><span><svg class="icon" aria-hidden="true"><use href="#icon-cannon"/></svg>Cannon</span><span><svg class="icon" aria-hidden="true"><use href="#icon-mage"/></svg>Wizard</span><span><svg class="icon" aria-hidden="true"><use href="#icon-guard"/></svg>Guard</span></div>
+      <button class="primary-button" onclick="closeModal('modal-how-to-play')">Understood</button>
+    </section>
   </div>
-
-
-  <!-- ========================================== -->
-  <!-- 3. GAMEPLAY SCREEN                         -->
-  <!-- ========================================== -->
-  <div id="screen-gameplay" class="absolute inset-0 flex flex-col z-0 hidden">
-    <!-- Top HUD Bar -->
-    <div class="absolute top-4 left-4 right-4 flex items-center justify-between z-20 pointer-events-none">
-      <!-- Left Stats (Lives & Gold) -->
-      <div class="pointer-events-auto bg-[#1F1510] border-2 border-[#7A5229] rounded-lg px-4 py-2 flex items-center gap-6 shadow-2xl">
-        <div class="flex items-center gap-2">
-          <i class="fa-solid fa-heart text-red-500 text-xl"></i>
-          <span id="ui-lives" class="font-cinzel text-xl font-bold text-white">5</span>
-        </div>
-        <div class="h-6 w-[1px] bg-[#7A5229]"></div>
-        <div class="flex items-center gap-2">
-          <i class="fa-solid fa-coins text-yellow-400 text-xl"></i>
-          <span id="ui-gold" class="font-cinzel text-xl font-bold text-yellow-300">150</span>
-        </div>
-      </div>
-
-      <!-- Center Wave Tracker -->
-      <div class="pointer-events-auto bg-[#1F1510] border-2 border-[#7A5229] rounded-lg px-6 py-1.5 text-center shadow-2xl">
-        <div class="text-[10px] font-cinzel text-[#E5B150] uppercase tracking-widest">WAVE</div>
-        <div class="font-cinzel text-2xl font-black text-white">
-          <span id="ui-wave-current">0</span> / <span id="ui-wave-max">5</span>
-        </div>
-      </div>
-
-      <!-- Right Action Controls -->
-      <div class="pointer-events-auto flex items-center gap-2">
-        <button id="btn-undo" onclick="undoTowerEdit()" title="Undo tower edit" aria-label="Undo tower edit"
-          class="w-10 h-10 bg-[#1F1510] border-2 border-[#7A5229] hover:border-[#D8982D] rounded-lg text-[#E5B150] disabled:opacity-40" disabled>
-          <i class="fa-solid fa-rotate-left"></i>
-        </button>
-        <button id="btn-redo" onclick="redoTowerEdit()" title="Redo tower edit" aria-label="Redo tower edit"
-          class="w-10 h-10 bg-[#1F1510] border-2 border-[#7A5229] hover:border-[#D8982D] rounded-lg text-[#E5B150] disabled:opacity-40" disabled>
-          <i class="fa-solid fa-rotate-right"></i>
-        </button>
-        <button id="btn-pause" onclick="togglePause()" 
-          class="w-10 h-10 bg-[#1F1510] border-2 border-[#7A5229] hover:border-[#D8982D] rounded-lg text-[#E5B150] flex items-center justify-center transition shadow-lg">
-          <i class="fa-solid fa-pause"></i>
-        </button>
-        <button id="btn-speed" onclick="toggleSpeed()" 
-          class="w-10 h-10 bg-[#1F1510] border-2 border-[#7A5229] hover:border-[#D8982D] rounded-lg text-[#E5B150] flex items-center justify-center transition shadow-lg">
-          <i class="fa-solid fa-forward"></i>
-        </button>
-        <button onclick="openModal('modal-options')" 
-          class="w-10 h-10 bg-[#1F1510] border-2 border-[#7A5229] hover:border-[#D8982D] rounded-lg text-[#E5B150] flex items-center justify-center transition shadow-lg">
-          <i class="fa-solid fa-gear"></i>
-        </button>
-      </div>
-    </div>
-
-    <!-- Main Game Canvas -->
-    <canvas id="gameCanvas" class="w-full h-full block bg-[#142114]"></canvas>
-    <div id="scene-status" class="absolute top-20 left-1/2 -translate-x-1/2 z-20 rounded-lg border border-[#7A5229] bg-[#1F1510]/90 px-4 py-2 text-sm text-[#FFF2A1] pointer-events-none" role="status">
-      Select a stone build pad to place a tower. Defend the Dzong at the center.
-    </div>
-
-    <!-- Bottom Left Start Wave Button -->
-    <div class="absolute bottom-6 left-6 z-20">
-      <button id="btn-start-battle" onclick="startNextWave()" 
-        class="py-3 px-8 bg-gradient-to-r from-[#2C1A10] via-[#5C3A1E] to-[#2C1A10] border-2 border-[#D8982D] text-[#FFF2A1] font-cinzel font-bold text-lg rounded-lg hover:border-[#FFF2A1] hover:scale-105 active:scale-95 transition-all duration-200 shadow-2xl flex items-center gap-3">
-        <i class="fa-solid fa-play text-sm text-[#D8982D]"></i> START BATTLE
-      </button>
-    </div>
-
-    <!-- Bottom Right Tower Build Drawer Overlay (Popups when build spot is selected) -->
-    <div id="build-drawer" class="absolute bottom-6 right-6 z-20 bg-[#1F1510] border-2 border-[#7A5229] rounded-xl p-4 shadow-2xl flex flex-row items-center gap-4 hidden">
-      <div class="text-left border-r border-[#7A5229] pr-4">
-        <div class="font-cinzel text-[#E5B150] font-bold text-sm tracking-wider uppercase">BUILD TOWER</div>
-        <div class="text-[11px] text-gray-400 max-w-[150px]">Select a tower to construct at this location.</div>
-      </div>
-
-      <div class="grid grid-cols-2 gap-2">
-        <!-- Archer Tower Option -->
-        <button onclick="buildTower('archer')" data-tower="archer" data-cost="50"
-          class="build-option flex items-center gap-2 p-2 bg-[#2C1A10] border border-[#7A5229] hover:border-[#D8982D] rounded text-left transition hover:bg-[#3D2517]">
-          <div class="w-8 h-8 rounded bg-emerald-700 flex items-center justify-center text-white text-xs">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M16 3c4 3 6 6 6 9s-2 6-6 9"/>
-              <path d="M16 3v18"/>
-              <path d="M2 12h17"/>
-              <path d="M16 9l3 3-3 3"/>
-            </svg>
-          </div>
-          <div>
-            <div class="text-xs font-bold text-white font-cinzel">ARCHER</div>
-            <div class="text-[10px] text-yellow-400"><i class="fa-solid fa-coins"></i> 50</div>
-          </div>
-        </button>
-
-        <!-- Cannon Tower Option -->
-        <button onclick="buildTower('cannon')" data-tower="cannon" data-cost="100"
-          class="build-option flex items-center gap-2 p-2 bg-[#2C1A10] border border-[#7A5229] hover:border-[#D8982D] rounded text-left transition hover:bg-[#3D2517]">
-          <div class="w-8 h-8 rounded bg-red-800 flex items-center justify-center text-white text-xs">
-            <i class="fa-solid fa-bomb"></i>
-          </div>
-          <div>
-            <div class="text-xs font-bold text-white font-cinzel">CANNON</div>
-            <div class="text-[10px] text-yellow-400"><i class="fa-solid fa-coins"></i> 100</div>
-          </div>
-        </button>
-
-        <!-- Wizard Tower Option -->
-        <button onclick="buildTower('mage')" data-tower="mage" data-cost="150"
-          class="build-option flex items-center gap-2 p-2 bg-[#2C1A10] border border-[#7A5229] hover:border-[#D8982D] rounded text-left transition hover:bg-[#3D2517]">
-          <div class="w-8 h-8 rounded bg-purple-700 flex items-center justify-center text-white text-xs">
-            <i class="fa-solid fa-fire"></i>
-          </div>
-          <div>
-            <div class="text-xs font-bold text-white font-cinzel">WIZARD</div>
-            <div class="text-[10px] text-yellow-400"><i class="fa-solid fa-coins"></i> 150</div>
-          </div>
-        </button>
-
-        <!-- Guard Tower Option -->
-        <button onclick="buildTower('guard')" data-tower="guard" data-cost="75"
-          class="build-option flex items-center gap-2 p-2 bg-[#2C1A10] border border-[#7A5229] hover:border-[#D8982D] rounded text-left transition hover:bg-[#3D2517]">
-          <div class="w-8 h-8 rounded bg-blue-700 flex items-center justify-center text-white text-xs">
-            <i class="fa-solid fa-shield-halved"></i>
-          </div>
-          <div>
-            <div class="text-xs font-bold text-white font-cinzel">GUARD</div>
-            <div class="text-[10px] text-yellow-400"><i class="fa-solid fa-coins"></i> 75</div>
-          </div>
-        </button>
-      </div>
-
-      <button onclick="closeBuildDrawer()" class="ml-2 text-gray-400 hover:text-white text-sm p-1">
-        <i class="fa-solid fa-xmark"></i>
-      </button>
-    </div>
-
-    <!-- Existing Tower Upgrade / Sell Drawer Popup -->
-    <div id="tower-upgrade-drawer" class="absolute bottom-6 right-6 z-20 bg-[#1F1510] border-2 border-[#D8982D] rounded-xl p-4 shadow-2xl flex items-center gap-6 hidden">
-      <div id="upgrade-info" class="text-left">
-        <div id="upgrade-tower-name" class="font-cinzel text-[#E5B150] font-bold text-base">ARCHER TOWER</div>
-        <div id="upgrade-tower-level" class="text-xs text-gray-300">Level 1</div>
-      </div>
-      <div class="flex items-center gap-3">
-        <button onclick="upgradeSelectedTower()" class="py-2 px-4 bg-[#D8982D] hover:bg-[#FFF2A1] text-black font-cinzel font-bold text-xs rounded transition flex items-center gap-1">
-          <i class="fa-solid fa-arrow-up"></i> UPGRADE (<span id="upgrade-cost">75</span> <i class="fa-solid fa-coins"></i>)
-        </button>
-        <button onclick="sellSelectedTower()" class="py-2 px-4 bg-red-900/80 hover:bg-red-800 border border-red-600 text-white font-cinzel font-bold text-xs rounded transition flex items-center gap-1">
-          <i class="fa-solid fa-trash"></i> SELL (<span id="sell-value">25</span> <i class="fa-solid fa-coins"></i>)
-        </button>
-        <button onclick="closeUpgradeDrawer()" class="text-gray-400 hover:text-white p-1">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
-      </div>
-    </div>
+  <div id="modal-game-end" class="end-overlay modal-overlay hidden">
+    <section class="end-dialog dialog" role="dialog" aria-modal="true" aria-labelledby="end-title" aria-describedby="end-subtitle">
+      <div class="end-crest" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#icon-dzong"/></svg></div><h2 id="end-title" class="end-title end-title--victory">VICTORY!</h2><p id="end-subtitle" class="end-subtitle">The Dzong stands protected.</p><p id="end-summary" class="end-summary"></p>
+      <div id="end-stars" class="end-rewards victory-rewards"></div>
+      <div class="end-actions"><button onclick="returnToLevelSelect()" class="end-action end-action--secondary">Select level</button><button id="btn-play-again" onclick="restartCurrentGame()" class="end-action end-action--primary">Play again</button></div>
+    </section>
   </div>
-
-
-  <!-- ========================================== -->
-  <!-- MODAL 1: OPTIONS                           -->
-  <!-- ========================================== -->
-  <div id="modal-options" class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm hidden">
-    <div class="w-full max-w-md bg-[#1F1510] border-2 border-[#7A5229] rounded-xl p-6 relative gold-box-shadow">
-      <button onclick="closeModal('modal-options')" class="absolute top-4 right-4 text-gray-400 hover:text-white text-lg">
-        <i class="fa-solid fa-xmark"></i>
-      </button>
-
-      <h3 class="font-cinzel text-2xl font-bold text-[#E5B150] border-b border-[#7A5229] pb-3 mb-6">
-        OPTIONS
-      </h3>
-
-      <div class="space-y-6">
-        <!-- Music Volume Slider -->
-        <div>
-          <div class="flex justify-between text-sm font-semibold mb-2">
-            <span>Music Volume</span>
-            <span id="val-music-vol" class="text-[#E5B150]">80%</span>
-          </div>
-          <input type="range" min="0" max="100" value="80" oninput="document.getElementById('val-music-vol').innerText=this.value+'%'" 
-            class="w-full accent-[#D8982D] bg-[#0F0B09] h-2 rounded-lg cursor-pointer">
-        </div>
-
-        <!-- SFX Volume Slider -->
-        <div>
-          <div class="flex justify-between text-sm font-semibold mb-2">
-            <span>SFX Volume</span>
-            <span id="val-sfx-vol" class="text-[#E5B150]">100%</span>
-          </div>
-          <input type="range" min="0" max="100" value="100" oninput="document.getElementById('val-sfx-vol').innerText=this.value+'%'" 
-            class="w-full accent-[#D8982D] bg-[#0F0B09] h-2 rounded-lg cursor-pointer">
-        </div>
-      </div>
-
-      <button onclick="closeModal('modal-options')" 
-        class="w-full mt-8 py-3 bg-gradient-to-r from-[#2C1A10] via-[#5C3A1E] to-[#2C1A10] border border-[#D8982D] text-[#FFF2A1] font-cinzel font-bold tracking-widest rounded hover:bg-[#D8982D] hover:text-black transition duration-200">
-        APPLY SETTINGS
-      </button>
-      <button onclick="closeModal('modal-options'); showScreen('screen-mode-select')" 
-        class="w-full mt-2 py-3 bg-gradient-to-r from-[#2C1A10] via-[#5C3A1E] to-[#2C1A10] border border-[#D8982D] text-[#FFF2A1] font-cinzel font-bold tracking-widest rounded hover:bg-[#D8982D] hover:text-black transition duration-200">
-        SELECT LEVEL
-      </button>
-    </div>
-  </div>
-
-
-  <!-- ========================================== -->
-  <!-- MODAL 2: HOW TO PLAY                       -->
-  <!-- ========================================== -->
-  <div id="modal-how-to-play" class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm hidden">
-    <div class="w-full max-w-lg bg-[#1F1510] border-2 border-[#7A5229] rounded-xl p-6 relative gold-box-shadow">
-      <button onclick="closeModal('modal-how-to-play')" class="absolute top-4 right-4 text-gray-400 hover:text-white text-lg">
-        <i class="fa-solid fa-xmark"></i>
-      </button>
-
-      <h3 class="font-cinzel text-2xl font-bold text-[#E5B150] border-b border-[#7A5229] pb-3 mb-4">
-        HOW TO PLAY
-      </h3>
-
-      <div class="space-y-3 text-sm text-gray-300 leading-relaxed max-h-[60vh] overflow-y-auto pr-2">
-        <p><strong class="text-[#E5B150]">Objective:</strong> Protect the central Dzong fortress from incoming waves of molten red slimes attacking along 4 paths!</p>
-        <p><strong class="text-[#E5B150]">Building:</strong> Click on circular build spots (<i class="fa-solid fa-plus text-[10px]"></i>) around paths to construct defense towers using Gold.</p>
-        <p><strong class="text-[#E5B150]">Upgrading:</strong> Click on any built tower to open its upgrade panel for higher damage & stats.</p>
-        <p><strong class="text-[#E5B150]">Guard Towers:</strong> Guard Towers summon armed Maroon Warriors with curved swords directly onto the road to block slimes in combat!</p>
-        <p><strong class="text-[#E5B150]">Waves:</strong> Press 'START BATTLE' when you're ready to spawn enemies. If slimes reach the Dzong base, you lose health!</p>
-
-        <!-- Towers Icon Legend Bar -->
-        <div class="mt-4 p-3 bg-[#140E0A] rounded-lg border border-[#7A5229] grid grid-cols-4 gap-2 text-center text-xs">
-          <div class="flex flex-col items-center">
-            <svg class="w-8 h-8 text-emerald-400 mb-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M16 3c4 3 6 6 6 9s-2 6-6 9"/>
-              <path d="M16 3v18"/>
-              <path d="M2 12h17"/>
-              <path d="M16 9l3 3-3 3"/>
-            </svg>
-            <span class="font-bold text-white">Archer</span>
-            <span class="text-[10px] text-gray-400">(Fast Target)</span>
-          </div>
-          <div class="flex flex-col items-center">
-            <i class="fa-solid fa-bomb text-red-400 text-2xl mb-2"></i>
-            <span class="font-bold text-white">Cannon</span>
-            <span class="text-[10px] text-gray-400">(Heavy Blast)</span>
-          </div>
-          <div class="flex flex-col items-center">
-            <i class="fa-solid fa-fire text-purple-400 text-2xl mb-2"></i>
-            <span class="font-bold text-white">Wizard</span>
-            <span class="text-[10px] text-gray-400">(Purple Fireball)</span>
-          </div>
-          <div class="flex flex-col items-center">
-            <i class="fa-solid fa-shield-halved text-blue-400 text-2xl mb-2"></i>
-            <span class="font-bold text-white">Guard</span>
-            <span class="text-[10px] text-gray-400">(Warrior Summon)</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-
-  <!-- ========================================== -->
-  <!-- MODAL 3: GAME OVER / VICTORY MODAL          -->
-  <!-- ========================================== -->
-  <div id="modal-game-end" class="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md hidden">
-    <div class="w-full max-w-md bg-[#1F1510] border-2 border-[#D8982D] rounded-xl p-8 text-center gold-box-shadow">
-      <div id="end-title" class="font-cinzel text-4xl font-black text-gold-gradient mb-2">VICTORY!</div>
-      <p id="end-subtitle" class="text-sm text-gray-300 mb-6">You successfully defended the Dzong fortress!</p>
-      
-      <!-- Earned Stars Display -->
-      <div id="end-stars" class="flex justify-center gap-3 text-3xl mb-8">
-        <i class="fa-solid fa-star text-[#E5B150]"></i>
-        <i class="fa-solid fa-star text-[#E5B150]"></i>
-        <i class="fa-solid fa-star text-[#E5B150]"></i>
-      </div>
-
-      <div class="flex gap-4">
-        <button onclick="returnToLevelSelect()" 
-          class="flex-1 py-3 bg-[#2C1A10] border border-[#7A5229] hover:border-[#D8982D] text-[#E5B150] font-cinzel font-bold rounded transition text-sm">
-          SELECT LEVEL
-        </button>
-        <button onclick="restartCurrentGame()" 
-          class="flex-1 py-3 bg-[#D8982D] hover:bg-[#FFF2A1] text-black font-cinzel font-bold rounded transition text-sm">
-          PLAY AGAIN
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <script src="js/main.js"></script>
+  <script src="js/minimap.js"></script><script src="js/main.js"></script>
 </body>
 </html>
