@@ -143,6 +143,14 @@ in headless Chromium, once with Three.js/WebGL and once with Three.js blocked to
 exercise the 2D fallback. Both runs checked build/upgrade/sell, undo/redo, guard
 visuals, resize, wave spawning, pause, speed, reconnect, and browser errors.
 
+Camera framing accounts for the fixed world bounds, tower height, viewport aspect
+ratio, and HUD margins. With Playwright installed, run
+`node scripts/check-portrait-camera.cjs` against a server on port 8081 (or set
+`DZONG_GAME_URL`). `DZONG_PLAYWRIGHT_MODULE` can point to an existing Playwright
+installation. The check selects all twelve pads at five screen sizes and builds,
+upgrades, and sells towers on pads 7 and 12 at 375×812. Screenshots and results are
+written to `target/browser-check/portrait-camera/`.
+
 ## Deployment limits
 
 No implementation blocker remains for a single running Spring Boot instance.

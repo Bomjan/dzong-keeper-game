@@ -14,7 +14,7 @@ function texture(name, repeatX = 1, repeatY = 1) {
 }
 
 const materials = {
-  grass: new THREE.MeshStandardMaterial({ map: texture('grass', 36, 36), color: 0x9cad8b, roughness: 1 }),
+  grass: new THREE.MeshStandardMaterial({ map: texture('grass', 108, 108), color: 0x9cad8b, roughness: 1 }),
   stone: new THREE.MeshStandardMaterial({ map: texture('stone', 2, 2), color: 0xb5afa0, roughness: 1 }),
   road: new THREE.MeshStandardMaterial({ map: texture('stone'), color: 0x9d9280, roughness: 1, side: THREE.DoubleSide }),
   plaster: new THREE.MeshStandardMaterial({ map: texture('plaster'), color: 0xf2e8d2, roughness: 1 }),
@@ -320,22 +320,48 @@ export class DzongScene {
     this.height = worldHeight;
     this.camera.aspect = width / height;
     this.camera.fov = width < 700 ? 64 : 52;
-    this.camera.position.set(0, width < 700 ? 25 : 17, width < 700 ? 46 : 35);
+    // Fit the server's fixed world, including tower height, within the viewport.
+    // Reserve room for the HUD instead of assuming the world shrinks on phones.
+    const targetHeight = 1.5;
+    const elevation = Math.atan2(width < 700 ? 25 - targetHeight : 17 - targetHeight,
+      width < 700 ? 46 : 35);
+    const sin = Math.sin(elevation), cos = Math.cos(elevation);
+    const vertical = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const horizontalSlope = vertical * this.camera.aspect * Math.max(0.4, 1 - 48 / width);
+    const verticalSlope = vertical * Math.max(0.4, 1 - 168 / height);
+    const fieldWidth = worldWidth / SCALE, fieldDepth = worldHeight / SCALE;
+    const bounds = [];
+    for (const x of [-fieldWidth / 2, fieldWidth / 2]) {
+      for (const z of [-fieldDepth / 2, fieldDepth / 2]) {
+        for (const y of [0, 3.5]) bounds.push({x, y, z});
+      }
+    }
+    bounds.push({x: 0, y: 12, z: 0}); // Central Dzong roof.
+    let distance = 35;
+    for (const point of bounds) {
+      const y = point.y - targetHeight;
+      const depth = y * sin + point.z * cos;
+      distance = Math.max(distance, Math.abs(point.x) / horizontalSlope + depth,
+        Math.abs(y * cos - point.z * sin) / verticalSlope + depth);
+    }
+    this.camera.position.set(0, targetHeight + distance * sin, distance * cos);
+    this.camera.far = distance + Math.max(fieldWidth, fieldDepth) * 3;
+    this.scene.fog.near = distance + Math.max(fieldWidth, fieldDepth) * 0.4;
+    this.scene.fog.far = distance + Math.max(fieldWidth, fieldDepth) * 2;
     this.camera.lookAt(0, 1.5, 0);
     this.camera.updateProjectionMatrix();
+    this.camera.updateMatrixWorld();
     this.renderer.setSize(width, height);
     disposeMesh(this.staticGroup);
     this.staticGroup.clear();
     this.markers = [];
 
-    const ground = box(200, 0.35, 200, materials.grass);
+    const ground = box(600, 0.35, 600, materials.grass);
     ground.position.y = -0.26;
     ground.receiveShadow = true;
     this.staticGroup.add(ground);
     for (const path of paths) this.staticGroup.add(stoneRoad(path, worldWidth, worldHeight));
 
-    const fieldWidth = worldWidth / SCALE;
-    const fieldDepth = worldHeight / SCALE;
     const grove = [];
     for (let index = 0; index < 36; index++) {
       const x = ((index * 37) % 101) / 101 - 0.5;
